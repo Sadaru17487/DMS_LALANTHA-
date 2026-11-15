@@ -4,7 +4,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECRET KEY – use environment variable on Render
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'your-secret-key-here')
+SECRET_KEY = os.environ.get('sadaru20050920#', 'sadaru20050920#')
 
 # DEBUG – must be False in production
 DEBUG = False
