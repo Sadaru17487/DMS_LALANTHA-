@@ -1,19 +1,19 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv 
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+load_dotenv(os.path.join(BASE_DIR, '.env'))
+
 # SECRET KEY – use environment variable on Render
-SECRET_KEY = os.environ.get('sadaru20050920#', 'sadaru20050920#')
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'your-secret-key-here')
 
 # DEBUG – must be False in production
-DEBUG = False
+DEBUG = True
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    'lalantha-dms-v88ez.ondigitalocean.app',
-]
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,dms-lalantha.drakweb.lk').split(',')
 
 # Application definition
 INSTALLED_APPS = [
@@ -59,21 +59,17 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'dms_store.wsgi.application'
 
-# Database – use PostgreSQL if DATABASE_URL is set, otherwise SQLite
-if 'DATABASE_URL' in os.environ:
-    import dj_database_url
-    DATABASES = {
-        'default': dj_database_url.config(
-            default=os.getenv('DATABASE_URL')  # This reads the env var Heroku sets automatically
-        )
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'lalantha_dms',
+        'USER': 'dms_admin',
+        'PASSWORD': 'IGCSB#ilangama20050920',
+        'HOST': 'localhost',
+        'PORT': '5432',
     }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
+}
+
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -99,7 +95,6 @@ STATICFILES_DIRS = [
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 
-
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
@@ -112,6 +107,9 @@ LOGOUT_REDIRECT_URL = '/login/'
 SECURE_SSL_REDIRECT = True
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
