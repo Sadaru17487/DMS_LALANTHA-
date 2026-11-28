@@ -7,12 +7,27 @@
     .filter-group label { font-size: 12px; font-weight: 600; color: #555; text-transform: uppercase; }
     .filter-group input, .filter-group select { padding: 8px 12px; border: 2px solid #e0e4eb; border-radius: 8px; font-size: 14px; }
     
-    .table-container { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow-x: auto; margin-bottom: 20px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { background: #f8f9fc; padding: 12px; text-align: left; border-bottom: 2px solid #e0e4eb; }
-    td { padding: 12px; border-bottom: 1px solid #eee; }
+    /* ✅ NEW: Clean Bill Card Style */
+    .bill-card { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 25px; border-left: 4px solid #007bff; overflow: hidden; }
+    .bill-header { background: #f8f9fc; padding: 15px 20px; border-bottom: 1px solid #e0e4eb; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .bill-header .title { font-size: 16px; font-weight: 700; color: #1a2634; }
+    .bill-header .meta { font-size: 13px; color: #666; display: flex; gap: 20px; }
     
-    .summary-box { background: #f8f0ff; border: 2px solid #6f42c1; border-radius: 12px; padding: 20px; display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; color: #6f42c1; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { padding: 10px 20px; text-align: left; font-size: 12px; color: #888; text-transform: uppercase; border-bottom: 1px solid #eee; }
+    td { padding: 10px 20px; border-bottom: 1px solid #eee; }
+    
+    .foc-section { background: #fff8f0; border-top: 2px dashed #fd7e14; }
+    .foc-title { padding: 10px 20px; font-weight: 600; color: #fd7e14; font-size: 13px; }
+    
+    .summary-box { background: #f8f0ff; border: 2px solid #6f42c1; border-radius: 12px; padding: 20px; display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; color: #6f42c1; margin-bottom: 30px; }
+    .text-right { text-align: right; }
+    
+    @media print {
+        .filter-bar, .no-print { display: none !important; }
+        .bill-card { box-shadow: none; border: 1px solid #ddd; page-break-inside: avoid; }
+        body { background: white; }
+    }
 </style>
 
 <div class="container">
@@ -21,11 +36,11 @@
             <h2>🔍 Item Sales Report</h2>
             <span class="subtitle">Find all bills containing a specific product</span>
         </div>
-        <button onclick="window.print()" style="padding: 10px 20px; background: #17a2b8; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">🖨️ Print Report</button>
+        <button onclick="window.print()" class="no-print" style="padding: 10px 20px; background: #17a2b8; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">🖨️ Print Report</button>
     </div>
 
     <!-- Filters -->
-    <form method="GET" class="filter-bar">
+    <form method="GET" class="filter-bar no-print">
         <div class="filter-group" style="flex: 2;">
             <label>Product *</label>
             <select name="product" required style="min-width: 250px;">
@@ -64,53 +79,89 @@
         <a href="/reports/item-sales/" style="padding: 10px 20px; background: #6c757d; color: white; border-radius: 8px; text-decoration: none; font-weight: 600; height: 41px; line-height: 20px; box-sizing: border-box;">Clear</a>
     </form>
 
-    <!-- Results Table -->
-    <div class="table-container">
+    <!-- Summary Cards -->
+    {% if selected_product %}
+    <div class="summary-box">
+        <div>Total Charged Qty: <span style="color: #007bff;">{{ total_qty_sold }}</span></div>
+        <div>Total FOC Qty: <span style="color: #fd7e14;">{{ total_foc_qty }}</span></div>
+        <div>Total Revenue: <span style="color: #28a745;">Rs {{ total_revenue|floatformat:2 }}</span></div>
+    </div>
+    {% endif %}
+
+    <!-- Grouped Bill Results -->
+    {% for group in bill_groups %}
+    <div class="bill-card">
+        <!-- Bill Header -->
+        <div class="bill-header">
+            <div>
+                <div class="title">Invoice: {{ group.bill.invoice_no }}</div>
+                <div style="font-size: 13px; color: #666; margin-top: 3px;">Customer: {{ group.bill.shop_name|default:"-" }}</div>
+            </div>
+            <div class="meta">
+                <span>Date: {{ group.bill.date|date:"Y-m-d" }}</span>
+                <span>Vehicle: {{ group.bill.vehicle.vehicle_number|default:"-" }}</span>
+                <span style="font-weight: 700; color: #28a745;">Total Bill: Rs {{ group.bill_total|floatformat:2 }}</span>
+            </div>
+        </div>
+
+        <!-- Charged Items Table -->
         <table>
             <thead>
                 <tr>
-                    <th>Invoice</th>
-                    <th>Date</th>
-                    <th>Customer</th>
-                    <th>Vehicle</th>
-                    <th style="text-align: right;">Qty</th>
-                    <th style="text-align: right;">Rate (Rs)</th>
-                    <th style="text-align: right;">Total (Rs)</th>
+                    <th>Product</th>
+                    <th class="text-right">Qty</th>
+                    <th class="text-right">Rate (Rs)</th>
+                    <th class="text-right">Total (Rs)</th>
                 </tr>
             </thead>
             <tbody>
-                {% for item in items %}
+                {% for item in group.regular_items %}
                 <tr>
-                    <td><strong>{{ item.bill.invoice_no }}</strong></td>
-                    <td>{{ item.bill.date|date:"Y-m-d" }} <br><small style="color:#888;">{{ item.bill.created_at|date:"H:i" }}</small></td>
-                    <td>{{ item.bill.shop_name|default:"-" }}</td>
-                    <td>{{ item.bill.vehicle.vehicle_number|default:"-" }}</td>
-                    <td style="text-align: right; font-weight: 600; color: #007bff;">{{ item.quantity }}</td>
-                    <td style="text-align: right;">{{ item.rate|floatformat:2 }}</td>
-                    <td style="text-align: right; font-weight: 700; color: #28a745;">{{ item.total|floatformat:2 }}</td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="7" style="text-align: center; padding: 30px; color: #999;">
-                        {% if selected_product %}
-                            No sales found for this product with the selected filters.
-                        {% else %}
-                            Please select a product to generate the report.
-                        {% endif %}
-                    </td>
+                    <td style="font-weight: 600; color: #1a2634;">{{ item.product.name }}</td>
+                    <td class="text-right" style="color: #007bff; font-weight: 600;">{{ item.quantity }}</td>
+                    <td class="text-right">{{ item.rate|floatformat:2 }}</td>
+                    <td class="text-right" style="font-weight: 700; color: #28a745;">{{ item.total|floatformat:2 }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
-    </div>
 
-    <!-- Summary Footer -->
-    {% if selected_product %}
-    <div class="summary-box">
-        <div>Total Quantity Sold: <span style="color: #007bff;">{{ total_qty_sold }}</span></div>
-        <div>Total Revenue: <span style="color: #28a745;">Rs {{ total_revenue|floatformat:2 }}</span></div>
+        <!-- FOC Items Section (Only shows if there are FOC items) -->
+        {% if group.foc_items %}
+        <div class="foc-section">
+            <div class="foc-title">🎁 Free of Charge (FOC) Items in this Bill</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th class="text-right">Qty</th>
+                        <th class="text-right">Rate (Rs)</th>
+                        <th class="text-right">Total (Rs)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in group.foc_items %}
+                    <tr>
+                        <td style="font-weight: 600; color: #1a2634;">{{ item.product.name }}</td>
+                        <td class="text-right" style="color: #fd7e14; font-weight: 600;">{{ item.quantity }}</td>
+                        <td class="text-right">0.00</td>
+                        <td class="text-right" style="font-weight: 700; color: #fd7e14;">0.00</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
     </div>
-    {% endif %}
+    {% empty %}
+    <div style="text-align: center; padding: 40px; background: white; border-radius: 12px; color: #999;">
+        {% if selected_product %}
+            No sales found for this product with the selected filters.
+        {% else %}
+            Please select a product to generate the report.
+        {% endif %}
+    </div>
+    {% endfor %}
 </div>
 
 {% endblock %}

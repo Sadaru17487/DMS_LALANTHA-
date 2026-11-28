@@ -929,7 +929,7 @@
                 html += `
                     <tr>
                         <td><strong>${item.name}</strong> ${priceLabel}</td>
-                        <td><input type="number" step="0.01" value="${item.qty}" onchange="updateCartItem(${index}, 'qty', this.value)"></td>
+                        <td><input type="number" step="1" min="1" value="${item.qty}" onchange="updateCartItem(${index}, 'qty', this.value)"></td>
                         <td><input type="number" step="0.01" value="${item.rate}" onchange="updateCartItem(${index}, 'rate', this.value)"></td>
                         <td>
                             <div style="display:flex; gap:2px;">

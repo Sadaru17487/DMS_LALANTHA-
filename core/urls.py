@@ -278,5 +278,7 @@ urlpatterns = [
     path('reports/lock-day/', views.lock_day_data, name='lock_day_data'),
 
     path('services/', views.service_list, name='service_list'),
+
+    path('api/sales/search/', views.api_sales_search, name='api_sales_search'),
     
 ]

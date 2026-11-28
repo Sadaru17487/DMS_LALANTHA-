@@ -1632,6 +1632,10 @@ def purchase_add(request):
             retail_price = Decimal(request.POST.get(f'retail_{i}', '0') or '0')
             wholesale_price = Decimal(request.POST.get(f'wholesale_{i}', '0') or '0')
             is_foc = request.POST.get(f'is_foc_{i}', 'false') == 'true'
+
+            if quantity != quantity.to_integral_value():
+                messages.error(request, '❌ Quantity cannot contain decimals. Please use whole numbers.')
+                return redirect('/purchase/add/')
             
             if not product_id or quantity <= 0:
                 continue
@@ -2849,6 +2853,10 @@ def create_sales_bill(request):
                             continue
                         
                         quantity = Decimal(quantity_str)
+                        if quantity != quantity.to_integral_value():
+                            messages.error(request, '❌ Quantity cannot contain decimals (e.g., 1.01). Please use whole numbers.')
+                            return redirect('/sales/')
+                        
                         rate = Decimal(rate_str)
                         
                         if price_id and price_id.isdigit():
@@ -8992,6 +9000,7 @@ def daily_sales_summary(request):
 @permission_required('view_reports')
 def item_sales_report(request):
     from django.db.models import Sum
+    from collections import defaultdict
     
     # Get Filters
     product_id = request.GET.get('product', '')
@@ -8999,28 +9008,45 @@ def item_sales_report(request):
     start_date = request.GET.get('start_date', '')
     end_date = request.GET.get('end_date', '')
     
-    # Base Query: Get all sold items (excluding returns for now)
+    # Base Query
     items = SalesItem.objects.select_related('bill', 'product', 'bill__vehicle').filter(is_return=False).order_by('-bill__date', '-bill__created_at')
     
     # Apply Filters
     if product_id and product_id.isdigit():
         items = items.filter(product_id=int(product_id))
-        
     if vehicle_id and vehicle_id.isdigit():
         items = items.filter(bill__vehicle_id=int(vehicle_id))
-        
     if start_date:
         items = items.filter(bill__date__gte=start_date)
-        
     if end_date:
         items = items.filter(bill__date__lte=end_date)
         
-    # Calculate Totals for the filtered list
-    total_qty_sold = items.aggregate(t=Sum('quantity'))['t'] or 0
-    total_revenue = items.aggregate(t=Sum('total'))['t'] or 0
+    # Calculate Totals
+    total_qty_sold = items.filter(is_foc=False).aggregate(t=Sum('quantity'))['t'] or 0
+    total_revenue = items.filter(is_foc=False).aggregate(t=Sum('total'))['t'] or 0
+    total_foc_qty = items.filter(is_foc=True).aggregate(t=Sum('quantity'))['t'] or 0
+    
+    # ✅ GROUPING LOGIC: Group items by Bill
+    grouped_items = defaultdict(list)
+    for item in items:
+        grouped_items[item.bill].append(item)
+        
+    # Convert to a list of dictionaries for easier template looping
+    bill_groups = []
+    for bill, bill_items in grouped_items.items():
+        # Separate FOC and Regular for this bill
+        regular_items = [i for i in bill_items if not i.is_foc]
+        foc_items = [i for i in bill_items if i.is_foc]
+        
+        bill_groups.append({
+            'bill': bill,
+            'regular_items': regular_items,
+            'foc_items': foc_items,
+            'bill_total': sum(i.total for i in regular_items),
+        })
     
     context = {
-        'items': items,
+        'bill_groups': bill_groups,
         'products': Product.objects.filter(is_active=True).order_by('name'),
         'vehicles': Vehicle.objects.filter(is_active=True),
         'selected_product': product_id,
@@ -9029,6 +9055,7 @@ def item_sales_report(request):
         'end_date': end_date,
         'total_qty_sold': total_qty_sold,
         'total_revenue': total_revenue,
+        'total_foc_qty': total_foc_qty,
     }
     
     return render(request, 'core/item_sales_report.html', context)
@@ -9275,3 +9302,31 @@ def service_list(request):
     }
     return render(request, 'core/service_list.html', context)
 
+
+@login_required
+def api_sales_search(request):
+    """API to search sales bills for the autocomplete suggestion"""
+    from django.http import JsonResponse
+    
+    q = (request.GET.get('q') or '').strip()
+    if len(q) < 2:
+        return JsonResponse({'results': []})
+    
+    # Search by invoice or customer name/code
+    bills = SalesBill.objects.filter(
+        Q(invoice_no__icontains=q) |
+        Q(shop_name__icontains=q) |
+        Q(shop_code__icontains=q)
+    ).order_by('-date')[:20]  # Limit to 20 results
+    
+    results = []
+    for bill in bills:
+        results.append({
+            'id': bill.id,
+            'invoice_no': bill.invoice_no,
+            'customer': bill.shop_name or bill.shop_code or 'N/A',
+            'amount': float(bill.net_total),
+            'date': bill.date.strftime('%Y-%m-%d'),
+        })
+    
+    return JsonResponse({'results': results})

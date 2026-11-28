@@ -17,9 +17,11 @@
 
     <!-- Filter Bar -->
     <form method="GET" class="filter-bar">
-        <div class="filter-group">
+        <div class="filter-group" style="position: relative; flex: 2; min-width: 250px;">
             <label>Order ID / Customer</label>
-            <input type="text" name="search" placeholder="Search..." value="{{ search }}">
+            <input type="text" id="salesSearchInput" name="search" placeholder="Search by invoice or customer..." autocomplete="off" value="{{ search }}" style="width: 100%;">
+            <!-- Suggestion Box -->
+            <div id="salesSearchResults" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #e0e4eb; border-radius: 8px; max-height: 300px; overflow-y: auto; z-index: 1000; margin-top: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);"></div>
         </div>
         <div class="filter-group">
             <label>Start Date</label>
@@ -118,4 +120,78 @@
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System
     </div>
 </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const input = document.getElementById('salesSearchInput');
+            const resultsBox = document.getElementById('salesSearchResults');
+            if (!input || !resultsBox) return;
+            
+            let timer = null;
+            
+            input.addEventListener('input', function() {
+                clearTimeout(timer);
+                const q = this.value.trim();
+                
+                if (q.length < 2) {
+                    resultsBox.style.display = 'none';
+                    return;
+                }
+                
+                resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#007bff;font-size:13px;">Searching...</div>';
+                resultsBox.style.display = 'block';
+                
+                timer = setTimeout(() => {
+                    fetch(`/api/sales/search/?q=${encodeURIComponent(q)}`)
+                        .then(r => r.json())
+                        .then(data => {
+                            const results = data.results || [];
+                            if (results.length === 0) {
+                                resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#999;font-size:13px;">No sales found.</div>';
+                                return;
+                            }
+                            
+                            let html = '';
+                            results.forEach(r => {
+                                html += `
+                                    <div class="search-suggestion" 
+                                        style="padding: 10px 14px; cursor: pointer; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center;"
+                                        onclick="selectSuggestion('${r.invoice_no}', '${r.customer.replace(/'/g, "\\'")}')">
+                                        <div>
+                                            <div style="font-weight:600; color:#1a2634; font-size:14px;">${r.customer}</div>
+                                            <div style="font-size:12px; color:#888;">${r.invoice_no} • ${r.date}</div>
+                                        </div>
+                                        <div style="font-weight:700; color:#28a745; font-size:14px;">Rs ${r.amount.toFixed(2)}</div>
+                                    </div>
+                                `;
+                            });
+                            resultsBox.innerHTML = html;
+                            
+                            // Add hover effect
+                            resultsBox.querySelectorAll('.search-suggestion').forEach(el => {
+                                el.addEventListener('mouseenter', function() { this.style.background = '#e3f0ff'; });
+                                el.addEventListener('mouseleave', function() { this.style.background = 'white'; });
+                            });
+                        })
+                        .catch(() => {
+                            resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#dc3545;font-size:13px;">Search error.</div>';
+                        });
+                }, 250);
+            });
+            
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!resultsBox.contains(e.target) && e.target !== input) {
+                    resultsBox.style.display = 'none';
+                }
+            });
+        });
+
+        // When a suggestion is clicked, fill the search box and submit the form
+        function selectSuggestion(invoiceNo, customerName) {
+            document.getElementById('salesSearchInput').value = invoiceNo;
+            document.getElementById('salesSearchResults').style.display = 'none';
+            document.getElementById('salesSearchInput').closest('form').submit();
+        }
+    </script>
 {% endblock %}
