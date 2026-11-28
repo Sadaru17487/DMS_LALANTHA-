@@ -5402,7 +5402,7 @@ def return_report(request):
     today = date.today()
     start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
     end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
-    return_type_filter = request.GET.get('return_type', '')  # GOOD, BAD, or ALL
+    return_type_filter = request.GET.get('return_type', '')
     vehicle_id = request.GET.get('vehicle', '') 
 
     try:
@@ -5412,22 +5412,28 @@ def return_report(request):
         start_date_obj = today
         end_date_obj = today
 
-    # Get all sales items with negative quantity (returns) from completed bills in date range
+    # 1. Get item-level returns from bills (Exclude COMPLETED status restriction)
     items = SalesItem.objects.filter(
         quantity__lt=0,
-        bill__status='COMPLETED',
         bill__date__gte=start_date_obj,
         bill__date__lte=end_date_obj
     ).select_related('product', 'bill', 'bill__vehicle', 'bill__rep')
 
-    # Filter by return type (GOOD or BAD)
+    # 2. Get dedicated SalesReturns (from the Sales Return page)
+    sales_returns = SalesReturn.objects.filter(
+        date__gte=start_date_obj,
+        date__lte=end_date_obj
+    ).select_related('vehicle', 'customer')
+
     if return_type_filter in ['GOOD', 'BAD']:
         items = items.filter(return_type=return_type_filter)
+        sales_returns = sales_returns.filter(return_type=return_type_filter)
 
     if vehicle_id and vehicle_id.isdigit():
         items = items.filter(bill__vehicle_id=int(vehicle_id))
+        sales_returns = sales_returns.filter(vehicle_id=int(vehicle_id))
 
-    # All calculations done in Python
+    # --- Calculations ---
     total_qty = 0
     total_value = Decimal('0')
     invoices_set = set()
@@ -5435,7 +5441,11 @@ def return_report(request):
     reason_dict = {}
     good_count = 0
     bad_count = 0
+    
+    # We will combine them into one list for the template
+    return_items = []
 
+    # Process item-level returns
     for item in items:
         qty = abs(item.quantity)
         value = abs(item.total)
@@ -5444,20 +5454,65 @@ def return_report(request):
         invoices_set.add(item.bill.id)
         products_set.add(item.product.id)
         
-        # Track good vs bad returns
-        if item.return_type == 'GOOD':
-            good_count += 1
-        elif item.return_type == 'BAD':
-            bad_count += 1
+        if item.return_type == 'GOOD': good_count += 1
+        elif item.return_type == 'BAD': bad_count += 1
         
         reason = item.return_reason or getattr(item.bill, 'return_reason', 'OTHER')
-        if reason not in reason_dict:
-            reason_dict[reason] = {'count': 0, 'value': Decimal('0')}
+        if reason not in reason_dict: reason_dict[reason] = {'count': 0, 'value': Decimal('0')}
         reason_dict[reason]['count'] += 1
         reason_dict[reason]['value'] += value
+        
+        # Format for template
+        return_items.append({
+            'date': item.bill.date,
+            'invoice': item.bill.invoice_no,
+            'bill_id': item.bill.id,
+            'customer': item.bill.shop_name or item.bill.shop_code or 'N/A',
+            'vehicle': item.bill.vehicle.vehicle_number if item.bill.vehicle else '-',
+            'rep': item.bill.rep.name if item.bill.rep else '-',
+            'product': item.product.name,
+            'qty': qty,
+            'rate': item.rate,
+            'total': value,
+            'return_type': item.return_type,
+            'reason': reason,
+        })
+
+    # Process dedicated SalesReturns
+    for sr in sales_returns:
+        sr_value = sr.return_value
+        total_value += sr_value
+        invoices_set.add(sr.id)
+        
+        if sr.return_type == 'GOOD': good_count += 1
+        elif sr.return_type == 'BAD': bad_count += 1
+        
+        reason = sr.return_reason or 'OTHER'
+        if reason not in reason_dict: reason_dict[reason] = {'count': 0, 'value': Decimal('0')}
+        reason_dict[reason]['count'] += 1
+        reason_dict[reason]['value'] += sr_value
+
+        # Format for template (using the first item for product display, or a summary)
+        first_item = sr.returned_items.first()
+        return_items.append({
+            'date': sr.date,
+            'invoice': sr.return_no,
+            'bill_id': sr.original_invoice.id if sr.original_invoice else None,
+            'customer': sr.shop_name or sr.customer.name if sr.customer else 'N/A',
+            'vehicle': sr.vehicle.vehicle_number if sr.vehicle else '-',
+            'rep': sr.rep.name if sr.rep else '-',
+            'product': f"{first_item.product.name} (and {sr.returned_items.count()-1} more)" if sr.returned_items.count() > 1 else (first_item.product.name if first_item else '-'),
+            'qty': first_item.quantity if first_item else 0,
+            'rate': first_item.rate if first_item else 0,
+            'total': sr_value,
+            'return_type': sr.return_type,
+            'reason': reason,
+        })
+
+    # Sort combined list by date descending
+    return_items.sort(key=lambda x: x['date'], reverse=True)
 
     total_return_qty = Decimal(total_qty)
-    total_return_value = total_value
     total_invoices = len(invoices_set)
     unique_products = len(products_set)
 
@@ -5466,38 +5521,38 @@ def return_report(request):
         wb = Workbook()
         ws = wb.active
         ws.title = "Return Report"
-        headers = ['Date', 'Invoice', 'Customer', 'Vehicle', 'Rep', 'Product', 'Qty Returned', 'Rate', 'Total Value', 'Return Type', 'Reason']
+        headers = ['Date', 'Invoice/Return No', 'Customer', 'Vehicle', 'Rep', 'Product', 'Qty Returned', 'Rate', 'Total Value', 'Return Type', 'Reason']
         ws.append(headers)
         for col in range(1, 12):
             ws.cell(row=1, column=col).font = Font(bold=True)
-        for item in items:
-            reason = item.return_reason or getattr(item.bill, 'return_reason', 'Other')
+        
+        for item in return_items:
             ws.append([
-                item.bill.date.strftime('%Y-%m-%d'),
-                item.bill.invoice_no,
-                item.bill.shop_name or 'N/A',
-                item.bill.vehicle.vehicle_number if item.bill.vehicle else 'N/A',
-                item.bill.rep.name if item.bill.rep else 'N/A',
-                item.product.name,
-                float(abs(item.quantity)),
-                float(item.rate),
-                float(abs(item.total)),
-                item.return_type or 'N/A',
-                reason or 'Other',
+                item['date'].strftime('%Y-%m-%d'),
+                item['invoice'],
+                item['customer'],
+                item['vehicle'],
+                item['rep'],
+                item['product'],
+                float(item['qty']),
+                float(item['rate']),
+                float(item['total']),
+                item['return_type'] or 'N/A',
+                item['reason'] or 'Other',
             ])
+            
         for col in ws.columns:
             max_len = 0
             col_letter = col[0].column_letter
             for cell in col:
-                if cell.value:
-                    max_len = max(max_len, len(str(cell.value)))
+                if cell.value: max_len = max(max_len, len(str(cell.value)))
             ws.column_dimensions[col_letter].width = min(max_len + 2, 40)
+            
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = f'attachment; filename="Return_Report_{start_date}_to_{end_date}.xlsx"'
         wb.save(response)
         return response
 
-    # Return type choices for filter
     return_types = [
         ('', 'All Returns'),
         ('GOOD', 'Good Return (Stock Added Back)'),
@@ -5511,9 +5566,9 @@ def return_report(request):
         'end_date': end_date,
         'start_date_obj': start_date_obj,
         'end_date_obj': end_date_obj,
-        'return_items': items,
+        'return_items': return_items, # Using the combined list
         'total_return_qty': total_return_qty,
-        'total_return_value': total_return_value,
+        'total_return_value': total_value,
         'total_invoices': total_invoices,
         'unique_products': unique_products,
         'reason_breakdown': reason_dict,

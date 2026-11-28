@@ -331,16 +331,22 @@
                         <th>Reason</th>
                     </tr>
                 </thead>
-                <tbody>
+                                <tbody>
                     {% for item in return_items %}
                     <tr>
-                        <td>{{ item.bill.date|date:"Y-m-d" }}</td>
-                        <td><a href="/sales-detail/{{ item.bill.id }}/" style="color:#007bff; text-decoration:none;">{{ item.bill.invoice_no }}</a></td>
-                        <td>{{ item.bill.shop_name|default:"-" }}</td>
-                        <td>{{ item.bill.vehicle.vehicle_number|default:"-" }}</td>
-                        <td>{{ item.bill.rep.name|default:"-" }}</td>
-                        <td>{{ item.product.name }}</td>
-                        <td style="text-align:right; color:#dc3545;">{{ item.quantity|floatformat:0 }}</td>
+                        <td>{{ item.date|date:"Y-m-d" }}</td>
+                        <td>
+                            {% if item.bill_id %}
+                                <a href="/sales-detail/{{ item.bill_id }}/" style="color:#007bff; text-decoration:none;">{{ item.invoice }}</a>
+                            {% else %}
+                                <strong>{{ item.invoice }}</strong>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.customer }}</td>
+                        <td>{{ item.vehicle }}</td>
+                        <td>{{ item.rep }}</td>
+                        <td>{{ item.product }}</td>
+                        <td style="text-align:right; color:#dc3545;">{{ item.qty|floatformat:0 }}</td>
                         <td style="text-align:right;">Rs {{ item.rate|floatformat:2 }}</td>
                         <td style="text-align:right; color:#dc3545; font-weight:600;">Rs {{ item.total|floatformat:2 }}</td>
                         <td>
@@ -352,7 +358,7 @@
                                 <span class="return-badge-none">-</span>
                             {% endif %}
                         </td>
-                        <td>{{ item.return_reason|default:"-" }}</td>
+                        <td>{{ item.reason|default:"-" }}</td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="11" style="text-align:center;color:#999;padding:20px;">No returns found for this period.</td></tr>
