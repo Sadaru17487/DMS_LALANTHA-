@@ -8811,13 +8811,16 @@ def daily_sales_summary(request):
         target_date = today
         selected_date = target_date.strftime('%Y-%m-%d')
 
-    # Base Querysets (Focus on Payments for splitting)
+    # Base Querysets
     payments = Payment.objects.filter(
         Q(payment_date=target_date) | Q(payment_date__isnull=True, bill__date=target_date),
         is_reversed=False
     ).select_related('bill', 'bill__vehicle')
+    
     returns = SalesReturn.objects.filter(date=target_date).select_related('original_invoice', 'vehicle')
     expenses = Expense.objects.filter(date=target_date)
+    
+    # ✅ FIX: Get ALL cheques created today (New Sales + Credit Collections)
     cheques = Cheque.objects.filter(created_at__date=target_date).select_related('sales_bill', 'bank')
     
     # Apply Vehicle Filter
@@ -8828,13 +8831,13 @@ def daily_sales_summary(request):
         cheques = cheques.filter(sales_bill__vehicle_id=int(vehicle_id))
 
     # Lists for Tables
-    complete_sales_list = [] # Cash payments on new bills
-    credit_sales_list = []   # Credit payments on new bills
-    online_payments_list = [] # Online payments
-    credit_collections_list = [] # Payments made on OLD bills
+    complete_sales_list = [] 
+    credit_sales_list = []   
+    online_payments_list = [] 
+    credit_collections_list = [] 
     cheques_list = []
+    
     for c in cheques:
-        # If the bill date is today, it's a New Sale Cheque. Otherwise, it's a Credit Collection.
         is_new_sale = c.sales_bill and c.sales_bill.date == target_date
         cheques_list.append({
             'cheque_no': c.cheque_no,
@@ -8849,11 +8852,13 @@ def daily_sales_summary(request):
     total_complete_sales = Decimal('0')
     total_credit_sales = Decimal('0')
     total_online_payments = Decimal('0')
+    
+    # ✅ NEW: Separate cash and cheque collections
+    total_cash_collections = Decimal('0')
+    total_cheque_collections = Decimal('0')
     total_credit_collections = Decimal('0')
 
-    # Separate the payments based on logic
     for p in payments:
-        # If the bill was created today, it's a New Sale
         if p.bill.date == target_date:
             if p.type == 'Cash':
                 complete_sales_list.append(p)
@@ -8865,18 +8870,20 @@ def daily_sales_summary(request):
                 online_payments_list.append(p)
                 total_online_payments += p.amount
         else:
-            # If the bill is from a previous day, it's a Credit Collection
+            # Old bills = Credit Collections
             credit_collections_list.append(p)
             total_credit_collections += p.amount
+            if p.type == 'Cash':
+                total_cash_collections += p.amount
+            elif p.type == 'Cheque':
+                total_cheque_collections += p.amount
 
-    # Totals for Expenses and Returns
     expenses_list = list(expenses)
     total_expenses = sum(e.amount for e in expenses_list)
 
     returns_list = list(returns)
     total_returns = sum(r.return_value for r in returns_list)
 
-    # Total Stock Loss
     try:
         stock_losses = StockAdjustment.objects.filter(date=target_date, difference__lt=0)
         if vehicle_id and vehicle_id.isdigit():
@@ -8885,8 +8892,8 @@ def daily_sales_summary(request):
     except Exception:
         total_stock_loss = Decimal('0')
 
-    # Net Cash = Complete Sales (Cash) + Online + Credit Collections
-    today_net_cash = total_complete_sales + total_online_payments + total_credit_collections
+    # ✅ FIX: Net Cash = Complete Cash Sales + Cash Credit Collections
+    today_net_cash = total_complete_sales + total_cash_collections
 
     settings = SystemSettings.get_settings()
     is_locked = False
@@ -8898,7 +8905,6 @@ def daily_sales_summary(request):
         'selected_vehicle': vehicle_id,
         'vehicles': Vehicle.objects.filter(is_active=True),
         
-        # Data Lists
         'complete_sales_list': complete_sales_list,
         'credit_sales_list': credit_sales_list,
         'credit_collections_list': credit_collections_list,
@@ -8907,11 +8913,15 @@ def daily_sales_summary(request):
         'expenses_list': expenses_list,
         'returns_list': returns_list,
         
-        # Totals
         'total_complete_sales': total_complete_sales,
         'total_credit_sales': total_credit_sales,
         'total_online_payments': total_online_payments,
         'total_credit_collections': total_credit_collections,
+        
+        # ✅ NEW: Pass these to the template
+        'total_cash_collections': total_cash_collections,
+        'total_cheque_collections': total_cheque_collections,
+        
         'total_expenses': total_expenses,
         'total_returns': total_returns,
         'total_stock_loss': total_stock_loss,

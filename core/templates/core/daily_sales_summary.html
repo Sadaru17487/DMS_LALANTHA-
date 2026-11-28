@@ -209,10 +209,21 @@
                 <td>Total Online Payments</td>
                 <td class="amount">Rs {{ total_online_payments|floatformat:2 }}</td>
             </tr>
-            <tr>
-                <td>Total Credit Bill Collections</td>
-                <td class="amount">Rs {{ total_credit_collections|floatformat:2 }}</td>
+            
+            <!-- ✅ NEW: Credit Collections Breakdown -->
+            <tr style="background: #f8f9fc;">
+                <td><strong>Total Credit Bill Collections</strong></td>
+                <td class="amount"><strong>Rs {{ total_credit_collections|floatformat:2 }}</strong></td>
             </tr>
+            <tr>
+                <td style="padding-left: 30px; font-weight: normal; color: #555;">↳ Cash Collections</td>
+                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cash_collections|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td style="padding-left: 30px; font-weight: normal; color: #555;">↳ Cheque Collections</td>
+                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cheque_collections|floatformat:2 }}</td>
+            </tr>
+
             <tr>
                 <td>Total Expenses</td>
                 <td class="amount">Rs {{ total_expenses|floatformat:2 }}</td>
@@ -225,12 +236,19 @@
                 <td>Total Stock Loss (Adjustments)</td>
                 <td class="amount" style="color: #dc3545;">- Rs {{ total_stock_loss|floatformat:2 }}</td>
             </tr>
+            
+            <!-- ✅ FIXED: Today's Net Cash Formula -->
             <tr style="border-top: 2px solid #6f42c1; background: #ede7f6;">
-                <td>Today's Net Cash Value <br><small style="font-size:12px; font-weight:normal; color:#666;">(Complete Sales + Online + Credit Collections)</small></td>
+                <td>
+                    Today's Net Cash Value <br>
+                    <small style="font-size:12px; font-weight:normal; color:#666;">
+                        (Complete Sales + Cash Collections)
+                    </small>
+                </td>
                 <td class="amount">Rs {{ today_net_cash|floatformat:2 }}</td>
             </tr>
         </table>
-    </div>    
+    </div>       
 
         <div style="margin-top: 25px; text-align: center; border-top: 1px solid #d1c4e9; padding-top: 20px;">
             {% if is_locked %}
