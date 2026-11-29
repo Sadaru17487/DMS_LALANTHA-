@@ -9066,19 +9066,16 @@ def item_sales_report(request):
 def stock_adjustment(request):
     
     if request.method == 'POST':
-
         bill_date_str = request.POST.get('adjustment_date')
         if bill_date_str:
             try:
                 bill_date_obj = datetime.strptime(bill_date_str, '%Y-%m-%d').date()
                 if is_date_locked(bill_date_obj):
                     messages.error(request, f'❌ Cannot save! Data entry is locked for {bill_date_obj}.')
-                    return redirect('/sales/')
+                    return redirect('/stock-adjustment/')
             except ValueError:
                 pass
         
-        form = SalesBillForm(request.POST)
-
         try:
             with transaction.atomic():
                 location_type = request.POST.get('location_type')
@@ -9097,6 +9094,8 @@ def stock_adjustment(request):
 
                 # Process adjustments
                 i = 1
+                adjustments_made = 0
+                
                 while f'product_id_{i}' in request.POST:
                     product_id = request.POST.get(f'product_id_{i}')
                     physical_qty_str = request.POST.get(f'physical_qty_{i}', '')
@@ -9111,13 +9110,11 @@ def stock_adjustment(request):
                         if location_type == 'Vehicle' and vehicle:
                             stock, _ = VehicleStock.objects.get_or_create(vehicle=vehicle, product=product)
                             system_qty = stock.quantity
-                            # Update Stock
                             stock.quantity = physical_qty
                             stock.save()
                         else:
                             stock, _ = WarehouseStock.objects.get_or_create(product=product)
                             system_qty = stock.quantity
-                            # Update Stock
                             stock.quantity = physical_qty
                             stock.save()
                             
@@ -9138,10 +9135,16 @@ def stock_adjustment(request):
                                 reason=reason,
                                 adjusted_by=request.user
                             )
+                            adjustments_made += 1
                     i += 1
                 
-                messages.success(request, '✅ Stock adjustments saved successfully!')
+                if adjustments_made > 0:
+                    messages.success(request, '✅ Stock adjustments saved successfully!')
+                else:
+                    messages.warning(request, '⚠️ No adjustments were made (quantities matched system stock).')
+                    
                 return redirect('/stock-adjustment/')
+                
         except Exception as e:
             messages.error(request, f'❌ Error saving adjustments: {str(e)}')
             return redirect('/stock-adjustment/')
