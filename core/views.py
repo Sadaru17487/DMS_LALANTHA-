@@ -9402,8 +9402,12 @@ def profit_loss_report(request):
     # ===== 2. CORE CALCULATION FUNCTION =====
     def calculate_pnl(s_date, e_date):
         # --- REVENUE ---
-        # Sales (Completed bills only)
-        sales_bills = SalesBill.objects.filter(date__gte=s_date, date__lte=e_date, status='COMPLETED')
+        # Sales (Include BOTH Cash/Completed AND Credit/Pending bills)
+        sales_bills = SalesBill.objects.filter(
+            date__gte=s_date, 
+            date__lte=e_date
+        ).exclude(status='DRAFT') 
+        
         gross_sales = sales_bills.aggregate(total=Sum('net_total'))['total'] or Decimal('0')
         
         # Service Income
