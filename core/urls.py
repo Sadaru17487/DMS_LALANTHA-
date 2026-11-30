@@ -280,5 +280,8 @@ urlpatterns = [
     path('services/', views.service_list, name='service_list'),
 
     path('api/sales/search/', views.api_sales_search, name='api_sales_search'),
+
+    path('reports/profit-loss/', views.profit_loss_report, name='profit_loss_report'),
+
     
 ]

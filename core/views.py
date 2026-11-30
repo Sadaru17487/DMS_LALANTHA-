@@ -6433,13 +6433,6 @@ def monthly_purchase_report(request):
 @permission_required('view_reports')
 def sales_credit_report(request):
     try:
-        from datetime import datetime, date
-        from decimal import Decimal
-        from django.db.models import Sum, Q
-        from openpyxl import Workbook
-        from openpyxl.styles import Font
-        from django.http import HttpResponse
-
         today = date.today()
         
         # ✅ FIX: Default to empty strings instead of current month
@@ -6496,6 +6489,10 @@ def sales_credit_report(request):
         for bill in bills:
             paid_amount = bill.payments.exclude(type='Credit').aggregate(total=Sum('amount'))['total'] or Decimal('0')
             outstanding = bill.net_total - paid_amount
+            
+            if outstanding <= Decimal('0.01'):
+                continue
+                
             total_credit_sales += bill.net_total
             total_outstanding += outstanding
             total_paid += paid_amount
@@ -9308,8 +9305,6 @@ def service_list(request):
 
 @login_required
 def api_sales_search(request):
-    """API to search sales bills for the autocomplete suggestion"""
-    from django.http import JsonResponse
     
     q = (request.GET.get('q') or '').strip()
     if len(q) < 2:
@@ -9333,3 +9328,198 @@ def api_sales_search(request):
         })
     
     return JsonResponse({'results': results})
+
+
+@login_required
+@permission_required('view_reports')
+def profit_loss_report(request):
+
+    today = date.today()
+    
+    # ===== 1. HANDLE DATE PRESETS =====
+    preset = request.GET.get('preset', '')
+    
+    if preset == 'this_month':
+        start_date = today.replace(day=1)
+        end_date = today
+    elif preset == 'last_month':
+        first_day_this_month = today.replace(day=1)
+        last_day_last_month = first_day_this_month - timedelta(days=1)
+        start_date = last_day_last_month.replace(day=1)
+        end_date = last_day_last_month
+    elif preset == 'this_year':
+        start_date = today.replace(month=1, day=1)
+        end_date = today
+    else:
+        # Default to this month if no preset
+        start_date = today.replace(day=1)
+        end_date = today
+        preset = 'this_month'
+
+    # Handle custom date selection
+    start_date_str = request.GET.get('start_date')
+    end_date_str = request.GET.get('end_date')
+    
+    if start_date_str and end_date_str:
+        try:
+            start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+            preset = 'custom'
+        except ValueError:
+            pass
+
+    # ===== 2. CORE CALCULATION FUNCTION =====
+    def calculate_pnl(s_date, e_date):
+        # --- REVENUE ---
+        # Sales (Completed bills only)
+        sales_bills = SalesBill.objects.filter(date__gte=s_date, date__lte=e_date, status='COMPLETED')
+        gross_sales = sales_bills.aggregate(total=Sum('net_total'))['total'] or Decimal('0')
+        
+        # Service Income
+        service_income = Service.objects.filter(date__gte=s_date, date__lte=e_date).aggregate(total=Sum('price'))['total'] or Decimal('0')
+        
+        # Returns (Money lost to returns)
+        returns = SalesReturn.objects.filter(date__gte=s_date, date__lte=e_date)
+        return_value = returns.aggregate(total=Sum('return_value'))['total'] or Decimal('0')
+        
+        # Net Revenue
+        net_revenue = (gross_sales + service_income) - return_value
+
+        # --- COGS (Cost of Goods Sold) ---
+        # Calculate cost of items sold (excluding FOC)
+        sold_items = SalesItem.objects.filter(bill__in=sales_bills, is_foc=False, quantity__gt=0)
+        cogs = Decimal('0')
+        for item in sold_items:
+            if item.product.cost_price:
+                cogs += (item.quantity * item.product.cost_price)
+                
+        # Subtract COGS of returned items (since they are back in stock)
+        returned_items = SalesReturnItem.objects.filter(return_doc__in=returns)
+        for item in returned_items:
+            if item.product.cost_price:
+                cogs -= (item.quantity * item.product.cost_price)
+
+        gross_profit = net_revenue - cogs
+
+        # --- EXPENSES ---
+        expenses = Expense.objects.filter(date__gte=s_date, date__lte=e_date).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+        
+        # Stock Loss (From Adjustments)
+        stock_loss = StockAdjustment.objects.filter(date__gte=s_date, date__lte=e_date, difference__lt=0)
+        stock_loss_value = abs(stock_loss.aggregate(total=Sum('cost_value'))['total'] or Decimal('0'))
+        
+        total_expenses = expenses + stock_loss_value
+        
+        # --- NET PROFIT ---
+        net_profit = gross_profit - total_expenses
+
+        return {
+            'gross_sales': gross_sales,
+            'service_income': service_income,
+            'return_value': return_value,
+            'net_revenue': net_revenue,
+            'cogs': cogs,
+            'gross_profit': gross_profit,
+            'expenses': expenses,
+            'stock_loss': stock_loss_value,
+            'total_expenses': total_expenses,
+            'net_profit': net_profit,
+        }
+
+    # ===== 3. CALCULATE CURRENT PERIOD =====
+    current_pnl = calculate_pnl(start_date, end_date)
+
+    # ===== 4. COMPARISON MODE LOGIC =====
+    comparison_mode = request.GET.get('compare') == 'on'
+    previous_pnl = None
+    prev_start_date = None
+    prev_end_date = None
+
+    if comparison_mode:
+        # Calculate previous period (e.g., Last Month)
+        if preset == 'this_month':
+            prev_start_date = (start_date - timedelta(days=1)).replace(day=1)
+            prev_end_date = start_date - timedelta(days=1)
+        elif preset == 'last_month':
+            prev_end_date = (start_date - timedelta(days=1))
+            prev_start_date = prev_end_date.replace(day=1)
+        elif preset == 'this_year':
+            prev_start_date = start_date.replace(year=start_date.year - 1)
+            prev_end_date = end_date.replace(year=end_date.year - 1)
+        else:
+            # For custom dates, just calculate the exact same number of days prior
+            delta = (end_date - start_date).days + 1
+            prev_start_date = start_date - timedelta(days=delta)
+            prev_end_date = start_date - timedelta(days=1)
+
+        previous_pnl = calculate_pnl(prev_start_date, prev_end_date)
+
+    # Excel Export
+    if request.GET.get('export') == 'xlsx':
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "P&L Report"
+        
+        ws.append(['PROFIT & LOSS STATEMENT'])
+        ws.append([f'Period: {start_date} to {end_date}'])
+        if comparison_mode:
+            ws.append([f'Compared to: {prev_start_date} to {prev_end_date}'])
+        ws.append([])
+        
+        headers = ['Description', 'Current Period']
+        if comparison_mode:
+            headers.append('Previous Period')
+            headers.append('Difference')
+            
+        ws.append(headers)
+        for col in range(1, len(headers) + 1):
+            ws.cell(row=4, column=col).font = Font(bold=True)
+
+        def add_row(label, curr_val, prev_val=None):
+            row = [label, float(curr_val)]
+            if comparison_mode:
+                row.append(float(prev_val))
+                row.append(float(curr_val - prev_val))
+            ws.append(row)
+
+        add_row('REVENUE', current_pnl['net_revenue'], previous_pnl['net_revenue'] if comparison_mode else None)
+        add_row('  Sales', current_pnl['gross_sales'], previous_pnl['gross_sales'] if comparison_mode else None)
+        add_row('  Services', current_pnl['service_income'], previous_pnl['service_income'] if comparison_mode else None)
+        add_row('  Less: Returns', -current_pnl['return_value'], -previous_pnl['return_value'] if comparison_mode else None)
+        
+        add_row('COST OF GOODS SOLD', current_pnl['cogs'], previous_pnl['cogs'] if comparison_mode else None)
+        add_row('GROSS PROFIT', current_pnl['gross_profit'], previous_pnl['gross_profit'] if comparison_mode else None)
+        
+        add_row('EXPENSES', current_pnl['total_expenses'], previous_pnl['total_expenses'] if comparison_mode else None)
+        add_row('  Operating Expenses', current_pnl['expenses'], previous_pnl['expenses'] if comparison_mode else None)
+        add_row('  Stock Loss', current_pnl['stock_loss'], previous_pnl['stock_loss'] if comparison_mode else None)
+        
+        add_row('NET PROFIT', current_pnl['net_profit'], previous_pnl['net_profit'] if comparison_mode else None)
+
+        for col in ws.columns:
+            max_len = 0
+            col_letter = col[0].column_letter
+            for cell in col:
+                if cell.value:
+                    max_len = max(max_len, len(str(cell.value)))
+            ws.column_dimensions[col_letter].width = min(max_len + 2, 40)
+
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename="PL_Report_{start_date}_to_{end_date}.xlsx"'
+        wb.save(response)
+        return response
+
+    context = {
+        'start_date': start_date.strftime('%Y-%m-%d'),
+        'end_date': end_date.strftime('%Y-%m-%d'),
+        'preset': preset,
+        'comparison_mode': comparison_mode,
+        'current': current_pnl,
+        'previous': previous_pnl,
+        'prev_start_date': prev_start_date,
+        'prev_end_date': prev_end_date,
+        'today': today,
+    }
+    return render(request, 'core/profit_loss_report.html', context)
+
+

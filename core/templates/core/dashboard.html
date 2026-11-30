@@ -134,6 +134,12 @@
             <div class="label">Retail Price Value</div>
             <div class="value purple">Rs: {{ retail_value|floatformat:2 }}</div>
         </div>
+        <div class="dash-card">
+            <div class="label">This Month's Net Profit</div>
+            <div class="value {% if month_profit >= 0 %}green{% else %}red{% endif %}" style="color: {% if month_profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">
+                Rs {{ month_profit|floatformat:2 }}
+            </div>
+        </div>
     </div>
 
     <!-- Row 3: Additional Stats -->

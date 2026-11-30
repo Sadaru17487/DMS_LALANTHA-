@@ -319,6 +319,8 @@
                             </td>
                             <td>{{ item.collection_rep|default:"-" }}</td>
                         </tr>
+                        {% empty %}
+                        <tr><td colspan="9" style="text-align:center;color:#999;padding:20px;">No outstanding credit bills found for this vehicle.</td></tr>
                         {% endfor %}
                     {% else %}
                         {% for item in vehicle_summary_list %}
@@ -337,10 +339,9 @@
                                 <a href="?start_date={{ start_date }}&end_date={{ end_date }}&vehicle={{ item.vehicle.id }}" class="btn btn-sm btn-primary" style="padding:4px 12px; background:#007bff; color:white; border-radius:4px; text-decoration:none;">View Bills</a>
                             </td>
                         </tr>
+                        {% empty %}
+                        <tr><td colspan="7" style="text-align:center;color:#999;padding:20px;">No outstanding credit sales found.</td></tr>
                         {% endfor %}
-                    {% endif %}
-                    {% if not bill_data %}
-                    <tr><td colspan="{% if show_detail %}9{% else %}7{% endif %}" style="text-align:center;color:#999;padding:20px;">No credit sales found for this period.</td></tr>
                     {% endif %}
                 </tbody>
             </table>
