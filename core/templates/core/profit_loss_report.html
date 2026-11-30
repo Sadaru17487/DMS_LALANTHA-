@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% block content %}
 
 <style>
@@ -106,34 +107,34 @@
                 {% endif %}
             </tr>
         </thead>
-        <tbody>
+                <tbody>
             <!-- REVENUE -->
             <tr class="row-header"><td colspan="{% if comparison_mode %}4{% else %}2{% endif %}">Revenue</td></tr>
-            <tr class="row-sub"><td>Sales Revenue</td><td>Rs {{ current.gross_sales|floatformat:2 }}</td>{% if comparison_mode %}<td>Rs {{ previous.gross_sales|floatformat:2 }}</td><td class="{% if current.gross_sales >= previous.gross_sales %}text-green{% else %}text-red{% endif %}">Rs {{ current.gross_sales|add:previous.gross_sales|floatformat:2 }}</td>{% endif %}</tr>
-            <tr class="row-sub"><td>Service Income</td><td>Rs {{ current.service_income|floatformat:2 }}</td>{% if comparison_mode %}<td>Rs {{ previous.service_income|floatformat:2 }}</td><td>Rs {{ current.service_income|floatformat:2 }}</td>{% endif %}</tr>
-            <tr class="row-sub"><td>Less: Sales Returns</td><td class="text-red">- Rs {{ current.return_value|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">- Rs {{ previous.return_value|floatformat:2 }}</td><td></td>{% endif %}</tr>
-            <tr class="row-total"><td>Net Revenue</td><td class="text-green">Rs {{ current.net_revenue|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-green">Rs {{ previous.net_revenue|floatformat:2 }}</td><td class="text-green"></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Sales Revenue</td><td>Rs {{ current.gross_sales|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td>Rs {{ previous.gross_sales|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Service Income</td><td>Rs {{ current.service_income|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td>Rs {{ previous.service_income|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Less: Sales Returns</td><td class="text-red">- Rs {{ current.return_value|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-red">- Rs {{ previous.return_value|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-total"><td>Net Revenue</td><td class="text-green">Rs {{ current.net_revenue|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-green">Rs {{ previous.net_revenue|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
 
             <!-- COGS -->
             <tr class="row-header"><td colspan="{% if comparison_mode %}4{% else %}2{% endif %}">Cost of Goods Sold</td></tr>
-            <tr class="row-sub"><td>Cost of Products Sold</td><td class="text-orange">Rs {{ current.cogs|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-orange">Rs {{ previous.cogs|floatformat:2 }}</td><td class="text-orange"></td>{% endif %}</tr>
-            <tr class="row-total"><td>Gross Profit</td><td class="{% if current.gross_profit >= 0 %}text-green{% else %}text-red{% endif %}">Rs {{ current.gross_profit|floatformat:2 }}</td>{% if comparison_mode %}<td class="{% if previous.gross_profit >= 0 %}text-green{% else %}text-red{% endif %}">Rs {{ previous.gross_profit|floatformat:2 }}</td><td></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Cost of Products Sold</td><td class="text-orange">Rs {{ current.cogs|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-orange">Rs {{ previous.cogs|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-total"><td>Gross Profit</td><td class="{% if current.gross_profit >= 0 %}text-green{% else %}text-red{% endif %}">Rs {{ current.gross_profit|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="{% if previous.gross_profit >= 0 %}text-green{% else %}text-red{% endif %}">Rs {{ previous.gross_profit|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
 
             <!-- EXPENSES -->
             <tr class="row-header"><td colspan="{% if comparison_mode %}4{% else %}2{% endif %}">Operating Expenses</td></tr>
-            <tr class="row-sub"><td>Operating Expenses</td><td class="text-red">Rs {{ current.expenses|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.expenses|floatformat:2 }}</td><td></td>{% endif %}</tr>
-            <tr class="row-sub"><td>Stock Loss (Adjustments)</td><td class="text-red">Rs {{ current.stock_loss|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.stock_loss|floatformat:2 }}</td><td></td>{% endif %}</tr>
-            <tr class="row-total"><td>Total Expenses</td><td class="text-red">Rs {{ current.total_expenses|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.total_expenses|floatformat:2 }}</td><td></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Operating Expenses</td><td class="text-red">Rs {{ current.expenses|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.expenses|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-sub"><td>Stock Loss (Adjustments)</td><td class="text-red">Rs {{ current.stock_loss|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.stock_loss|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
+            <tr class="row-total"><td>Total Expenses</td><td class="text-red">Rs {{ current.total_expenses|floatformat:2|intcomma }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.total_expenses|floatformat:2|intcomma }}</td><td></td>{% endif %}</tr>
 
-            <!-- NET PROFIT ROW -->
+            <!-- NET PROFIT -->
             <tr class="row-total" style="background: #f8f0ff; border-bottom: 4px solid #6f42c1;">
                 <td style="color: #6f42c1; font-size: 20px !important;">Net Profit / (Loss)</td>
                 <td class="{% if current.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 22px !important;">
-                    Rs {{ current.net_profit|floatformat:2 }}
+                    Rs {{ current.net_profit|floatformat:2|intcomma }}
                 </td>
                 {% if comparison_mode %}
                 <td class="{% if previous.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 20px !important;">
-                    Rs {{ previous.net_profit|floatformat:2 }}
+                    Rs {{ previous.net_profit|floatformat:2|intcomma }}
                 </td>
                 <td>
                     {% if current.net_profit > previous.net_profit %}

@@ -23,8 +23,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'whitenoise.runserver_nostatic',   # helps with static files in development
-    'core',   # your app
+    'whitenoise.runserver_nostatic',
+    'django.contrib.humanize',
+    'core',
 ]
 
 MIDDLEWARE = [
