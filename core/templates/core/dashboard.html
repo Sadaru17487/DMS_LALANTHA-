@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Dashboard - LALANTHA DISTRIBUTORS{% endblock %}
@@ -99,19 +100,19 @@
     <div class="row-top">
         <div class="dash-card">
             <div class="label">Today Sellings</div>
-            <div class="value green">Rs: {{ today_sales|floatformat:2 }}</div>
+            <div class="value green">Rs: {{ today_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Today Purchased</div>
-            <div class="value blue">Rs: {{ today_purchased|floatformat:2 }}</div>
+            <div class="value blue">Rs: {{ today_purchased|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Today Expense</div>
-            <div class="value red">Rs: {{ today_expense|floatformat:2 }}</div>
+            <div class="value red">Rs: {{ today_expense|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Inventory Value</div>
-            <div class="value purple">Rs: {{ inventory_value|floatformat:2 }}</div>
+            <div class="value purple">Rs: {{ inventory_value|floatformat:2|intcomma }}</div>
         </div>
         
     </div>
@@ -120,24 +121,24 @@
     <div class="row-mid">
         <div class="dash-card">
             <div class="label">Monthly Sellings</div>
-            <div class="value green">Rs: {{ month_sales|floatformat:2 }}</div>
+            <div class="value green">Rs: {{ month_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Monthly Purchased</div>
-            <div class="value blue">Rs: {{ month_purchased|floatformat:2 }}</div>
+            <div class="value blue">Rs: {{ month_purchased|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Monthly Expense</div>
-            <div class="value red">Rs: {{ month_expense|floatformat:2 }}</div>
+            <div class="value red">Rs: {{ month_expense|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Retail Price Value</div>
-            <div class="value purple">Rs: {{ retail_value|floatformat:2 }}</div>
+            <div class="value purple">Rs: {{ retail_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">This Month's Net Profit</div>
             <div class="value {% if month_profit >= 0 %}green{% else %}red{% endif %}" style="color: {% if month_profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">
-                Rs {{ month_profit|floatformat:2 }}
+                Rs {{ month_profit|floatformat:2|intcomma }}
             </div>
         </div>
     </div>
@@ -146,11 +147,11 @@
     <div class="row-bottom">
         <div class="dash-card">
             <div class="label">Total Credit Bills</div>
-            <div class="value orange">Rs: {{ total_credit_bills|floatformat:2 }}</div>
+            <div class="value orange">Rs: {{ total_credit_bills|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Monthly Purch. Returns</div>
-            <div class="value red">Rs: {{ month_purch_returns|floatformat:2 }}</div>
+            <div class="value red">Rs: {{ month_purch_returns|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Total Items</div>
@@ -158,11 +159,11 @@
         </div>
         <div class="dash-card">
             <div class="label">Today Profit</div>
-            <div class="value {% if today_profit >= 0 %}green{% else %}red{% endif %}">Rs: {{ today_profit|floatformat:2 }}</div>
+            <div class="value {% if today_profit >= 0 %}green{% else %}red{% endif %}">Rs: {{ today_profit|floatformat:2|intcomma }}</div>
         </div>
         <div class="dash-card">
             <div class="label">Monthly Profit</div>
-            <div class="value {% if month_profit >= 0 %}green{% else %}red{% endif %}">Rs: {{ month_profit|floatformat:2 }}</div>
+            <div class="value {% if month_profit >= 0 %}green{% else %}red{% endif %}">Rs: {{ month_profit|floatformat:2|intcomma }}</div>
         </div>
     </div>
 

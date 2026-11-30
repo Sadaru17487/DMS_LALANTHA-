@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Sales List - LALANTHA DISTRIBUTORS{% endblock %}
@@ -72,7 +73,7 @@
                     <td><strong>{{ bill.invoice_no }}</strong></td>
                     <td>{{ bill.display_customer }}</td>
                     <td>{{ bill.vehicle.vehicle_number }}</td>
-                    <td class="amount">Rs: {{ bill.net_total|floatformat:2 }}</td>
+                    <td class="amount">Rs: {{ bill.net_total|floatformat:2|intcomma }}</td>
                     <td>{{ bill.date|date:"Y-m-d" }}</td>
                     <td>{{ bill.created_at|date:"H:i:s" }}</td>
                     <td>

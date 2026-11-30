@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% block content %}
 
 <style>
@@ -48,7 +49,7 @@
 
     <!-- 1. Complete Sales Table (Cash) -->
     <div class="report-section">
-        <h3>✅ Complete Sales (Cash) <span style="font-size:14px; color:#28a745;">Total: Rs {{ total_complete_sales|floatformat:2 }}</span></h3>
+        <h3>✅ Complete Sales (Cash) <span style="font-size:14px; color:#28a745;">Total: Rs {{ total_complete_sales|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Invoice</th><th>Customer</th><th>Vehicle</th><th class="amount">Amount</th></tr></thead>
             <tbody>
@@ -57,7 +58,7 @@
                     <td><strong>{{ p.bill.invoice_no }}</strong></td>
                     <td>{{ p.bill.shop_name }}</td>
                     <td>{{ p.bill.vehicle.vehicle_number|default:"-" }}</td>
-                    <td class="amount">Rs {{ p.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ p.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="4" style="text-align:center; color:#999;">No cash sales.</td></tr>{% endfor %}
             </tbody>
@@ -66,7 +67,7 @@
 
     <!-- 2. Credit Bills Table -->
     <div class="report-section">
-        <h3>📋 Credit Bills <span style="font-size:14px; color:#fd7e14;">Total: Rs {{ total_credit_sales|floatformat:2 }}</span></h3>
+        <h3>📋 Credit Bills <span style="font-size:14px; color:#fd7e14;">Total: Rs {{ total_credit_sales|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Invoice</th><th>Customer</th><th>Vehicle</th><th class="amount">Credit Amount</th></tr></thead>
             <tbody>
@@ -75,7 +76,7 @@
                     <td><strong>{{ p.bill.invoice_no }}</strong></td>
                     <td>{{ p.bill.shop_name }}</td>
                     <td>{{ p.bill.vehicle.vehicle_number|default:"-" }}</td>
-                    <td class="amount">Rs {{ p.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ p.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="4" style="text-align:center; color:#999;">No credit bills.</td></tr>{% endfor %}
             </tbody>
@@ -84,7 +85,7 @@
 
     <!-- 3. Credit Collections Table -->
     <div class="report-section">
-        <h3>💰 Credit Collections <span style="font-size:14px; color:#007bff;">Total: Rs {{ total_credit_collections|floatformat:2 }}</span></h3>
+        <h3>💰 Credit Collections <span style="font-size:14px; color:#007bff;">Total: Rs {{ total_credit_collections|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Invoice</th><th>Customer</th><th>Method</th><th class="amount">Amount Paid</th></tr></thead>
             <tbody>
@@ -93,7 +94,7 @@
                     <td><strong>{{ p.bill.invoice_no }}</strong></td>
                     <td>{{ p.bill.shop_name }}</td>
                     <td>{{ p.type }}</td>
-                    <td class="amount">Rs {{ p.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ p.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="4" style="text-align:center; color:#999;">No credit collections.</td></tr>{% endfor %}
             </tbody>
@@ -102,7 +103,7 @@
 
     <!-- 4. Online Payments Table (NEW) -->
     <div class="report-section">
-        <h3>🌐 Online Payments <span style="font-size:14px; color:#17a2b8;">Total: Rs {{ total_online_payments|floatformat:2 }}</span></h3>
+        <h3>🌐 Online Payments <span style="font-size:14px; color:#17a2b8;">Total: Rs {{ total_online_payments|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Invoice</th><th>Customer</th><th>Vehicle</th><th class="amount">Amount</th></tr></thead>
             <tbody>
@@ -111,7 +112,7 @@
                     <td><strong>{{ p.bill.invoice_no }}</strong></td>
                     <td>{{ p.bill.shop_name }}</td>
                     <td>{{ p.bill.vehicle.vehicle_number|default:"-" }}</td>
-                    <td class="amount">Rs {{ p.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ p.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="4" style="text-align:center; color:#999;">No online payments.</td></tr>{% endfor %}
             </tbody>
@@ -148,7 +149,7 @@
                             <span style="background:#cce5ff; color:#004085; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">Credit Collection</span>
                         {% endif %}
                     </td>
-                    <td class="amount">Rs {{ c.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ c.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}
                 <tr><td colspan="7" style="text-align:center; color:#999;">No cheques collected today.</td></tr>
@@ -159,7 +160,7 @@
 
     <!-- 6. Expenses Table -->
     <div class="report-section">
-        <h3>💸 Expenses <span style="font-size:14px; color:#dc3545;">Total: Rs {{ total_expenses|floatformat:2 }}</span></h3>
+        <h3>💸 Expenses <span style="font-size:14px; color:#dc3545;">Total: Rs {{ total_expenses|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Category</th><th>Note</th><th class="amount">Amount</th></tr></thead>
             <tbody>
@@ -167,7 +168,7 @@
                 <tr>
                     <td>{{ e.category }}</td>
                     <td>{{ e.note }}</td>
-                    <td class="amount">Rs {{ e.amount|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ e.amount|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="3" style="text-align:center; color:#999;">No expenses recorded.</td></tr>{% endfor %}
             </tbody>
@@ -176,7 +177,7 @@
 
     <!-- 7. Returns Table -->
     <div class="report-section">
-        <h3>🔄 Returns <span style="font-size:14px; color:#dc3545;">Total: Rs {{ total_returns|floatformat:2 }}</span></h3>
+        <h3>🔄 Returns <span style="font-size:14px; color:#dc3545;">Total: Rs {{ total_returns|floatformat:2|intcomma }}</span></h3>
         <table class="report-table">
             <thead><tr><th>Return No</th><th>Invoice</th><th>Customer</th><th>Reason</th><th class="amount">Return Value</th></tr></thead>
             <tbody>
@@ -186,7 +187,7 @@
                     <td>{{ r.original_invoice.invoice_no|default:"-" }}</td>
                     <td>{{ r.shop_name }}</td>
                     <td>{{ r.return_reason }}</td>
-                    <td class="amount">Rs {{ r.return_value|floatformat:2 }}</td>
+                    <td class="amount">Rs {{ r.return_value|floatformat:2|intcomma }}</td>
                 </tr>
                 {% empty %}<tr><td colspan="5" style="text-align:center; color:#999;">No returns recorded.</td></tr>{% endfor %}
             </tbody>
@@ -199,42 +200,42 @@
         <table class="summary-table">
             <tr>
                 <td>Total Complete Sales (Cash)</td>
-                <td class="amount">Rs {{ total_complete_sales|floatformat:2 }}</td>
+                <td class="amount">Rs {{ total_complete_sales|floatformat:2|intcomma }}</td>
             </tr>
             <tr>
                 <td>Total Credit Bill Sales</td>
-                <td class="amount">Rs {{ total_credit_sales|floatformat:2 }}</td>
+                <td class="amount">Rs {{ total_credit_sales|floatformat:2|intcomma }}</td>
             </tr>
             <tr>
                 <td>Total Online Payments</td>
-                <td class="amount">Rs {{ total_online_payments|floatformat:2 }}</td>
+                <td class="amount">Rs {{ total_online_payments|floatformat:2|intcomma }}</td>
             </tr>
             
             <!-- ✅ NEW: Credit Collections Breakdown -->
             <tr style="background: #f8f9fc;">
                 <td><strong>Total Credit Bill Collections</strong></td>
-                <td class="amount"><strong>Rs {{ total_credit_collections|floatformat:2 }}</strong></td>
+                <td class="amount"><strong>Rs {{ total_credit_collections|floatformat:2|intcomma }}</strong></td>
             </tr>
             <tr>
                 <td style="padding-left: 30px; font-weight: normal; color: #555;">↳ Cash Collections</td>
-                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cash_collections|floatformat:2 }}</td>
+                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cash_collections|floatformat:2|intcomma }}</td>
             </tr>
             <tr>
                 <td style="padding-left: 30px; font-weight: normal; color: #555;">↳ Cheque Collections</td>
-                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cheque_collections|floatformat:2 }}</td>
+                <td class="amount" style="font-weight: normal; color: #555;">Rs {{ total_cheque_collections|floatformat:2|intcomma }}</td>
             </tr>
 
             <tr>
                 <td>Total Expenses</td>
-                <td class="amount">Rs {{ total_expenses|floatformat:2 }}</td>
+                <td class="amount">Rs {{ total_expenses|floatformat:2|intcomma }}</td>
             </tr>
             <tr>
                 <td>Total Return Value</td>
-                <td class="amount">Rs {{ total_returns|floatformat:2 }}</td>
+                <td class="amount">Rs {{ total_returns|floatformat:2|intcomma }}</td>
             </tr>
             <tr>
                 <td>Total Stock Loss (Adjustments)</td>
-                <td class="amount" style="color: #dc3545;">- Rs {{ total_stock_loss|floatformat:2 }}</td>
+                <td class="amount" style="color: #dc3545;">- Rs {{ total_stock_loss|floatformat:2|intcomma }}</td>
             </tr>
             
             <!-- ✅ FIXED: Today's Net Cash Formula -->
@@ -245,7 +246,7 @@
                         (Complete Sales + Cash Collections)
                     </small>
                 </td>
-                <td class="amount">Rs {{ today_net_cash|floatformat:2 }}</td>
+                <td class="amount">Rs {{ today_net_cash|floatformat:2|intcomma }}</td>
             </tr>
         </table>
     </div>       

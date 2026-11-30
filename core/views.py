@@ -2075,10 +2075,11 @@ def supplier_delete(request, supplier_id):
 @login_required
 @permission_required('view_sales')
 def cheque_list(request):
-    """List all cheques with filters"""
-    cheques = Cheque.objects.all().select_related('bank', 'sales_bill')
+    """List all cheques with filters. Hides Cleared & Bounced cheques."""
+    # ✅ Only show PENDING and DEPOSITED cheques
+    cheques = Cheque.objects.filter(status__in=['PENDING', 'DEPOSITED']).select_related('bank', 'sales_bill')
     
-    # Search by Cheque No or Customer
+    # Search
     search = request.GET.get('search', '')
     if search:
         cheques = cheques.filter(
@@ -2087,30 +2088,32 @@ def cheque_list(request):
             Q(sales_bill__invoice_no__icontains=search)
         )
     
-    # Date filter
+    # Date filter (✅ FIXED: using created_at date, not cheque_date)
     start_date = request.GET.get('start_date', '')
     end_date = request.GET.get('end_date', '')
     if start_date:
-        cheques = cheques.filter(cheque_date__gte=start_date)
+        cheques = cheques.filter(created_at__date__gte=start_date)
     if end_date:
-        cheques = cheques.filter(cheque_date__lte=end_date)
+        cheques = cheques.filter(created_at__date__lte=end_date)
     
     # Bank filter
     bank_id = request.GET.get('bank', '')
     if bank_id and bank_id.isdigit():
         cheques = cheques.filter(bank_id=int(bank_id))
     
-    # Status filter
+    # Status filter (Will only filter within PENDING/DEPOSITED)
     status = request.GET.get('status', '')
     if status:
         cheques = cheques.filter(status=status)
     
+    # ✅ Ordering: Oldest first
+    cheques = cheques.order_by('created_at', 'cheque_date')
+    
     banks = Bank.objects.filter(is_active=True)
     
-    # Calculate totals by status
+    # Totals
     total_cheques = cheques.count()
     total_amount = cheques.aggregate(total=Sum('amount'))['total'] or 0
-    
     pending_amount = cheques.filter(status='PENDING').aggregate(total=Sum('amount'))['total'] or 0
     deposited_amount = cheques.filter(status='DEPOSITED').aggregate(total=Sum('amount'))['total'] or 0
     cleared_amount = cheques.filter(status='CLEARED').aggregate(total=Sum('amount'))['total'] or 0
@@ -2397,22 +2400,33 @@ def bounce_cheque(request, cheque_id):
 def bounced_cheque_report(request):
     from datetime import date, datetime
     today = date.today()
-    start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
-    end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
     
-    try:
-        start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
-        end_date_obj = datetime.strptime(end_date, '%Y-%m-%d').date()
-    except ValueError:
-        start_date_obj = today
-        end_date_obj = today
+    # ✅ If no date is selected, show ALL bounced cheques (default)
+    start_date = request.GET.get('start_date', '')
+    end_date = request.GET.get('end_date', '')
     
     bounced_cheques = Cheque.objects.filter(
-        status='BOUNCED',
-        bounced_at__date__gte=start_date_obj,
-        bounced_at__date__lte=end_date_obj
+        status='BOUNCED'
     ).select_related('bank', 'bounced_by', 'sales_bill')
     
+    # Apply dates only if selected
+    if start_date:
+        try:
+            start_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
+            bounced_cheques = bounced_cheques.filter(bounced_at__date__gte=start_obj)
+        except ValueError:
+            pass
+    if end_date:
+        try:
+            end_obj = datetime.strptime(end_date, '%Y-%m-%d').date()
+            bounced_cheques = bounced_cheques.filter(bounced_at__date__lte=end_obj)
+        except ValueError:
+            pass
+            
+    # ✅ Auto-hide if the bill is now COMPLETED (means they paid the bounce)
+    bounced_cheques = bounced_cheques.exclude(sales_bill__status='COMPLETED')
+    
+    # Calculate totals
     total_count = bounced_cheques.count()
     total_amount = bounced_cheques.aggregate(total=Sum('amount'))['total'] or Decimal('0')
     total_bank_charges = bounced_cheques.aggregate(total=Sum('bank_charge_amount'))['total'] or Decimal('0')
@@ -2420,8 +2434,6 @@ def bounced_cheque_report(request):
     context = {
         'start_date': start_date,
         'end_date': end_date,
-        'start_date_obj': start_date_obj,
-        'end_date_obj': end_date_obj,
         'bounced_cheques': bounced_cheques,
         'total_count': total_count,
         'total_amount': total_amount,
@@ -8520,16 +8532,17 @@ def pay_multiple_bills(request):
         return redirect('/credit-list/')
     
     try:
-        total_amount = Decimal(amount_str)
+        # This is the total cash the customer handed over
+        total_amount_paid = Decimal(amount_str)
     except Exception:
         messages.error(request, '❌ Invalid amount.')
         return redirect('/credit-list/')
     
-    if total_amount <= 0:
+    if total_amount_paid <= 0:
         messages.error(request, '❌ Amount must be greater than zero.')
         return redirect('/credit-list/')
     
-    # Payment date (for reference in notes / future fields)
+    # Payment date
     pay_date = date.today()
     if payment_date_s:
         try:
@@ -8550,40 +8563,54 @@ def pay_multiple_bills(request):
     cheque_date_s = (request.POST.get('cheque_date') or '').strip()
     cheque_bank_id = (request.POST.get('cheque_bank') or '').strip()
     
-    processed = 0
-    total_paid = Decimal('0')
-    new_completed = 0
+    # ✅ FIX: Fetch bills ordered from OLDEST to NEWEST
+    bills = SalesBill.objects.filter(id__in=bill_ids).order_by('date', 'created_at')
+    
+    remaining_amount = total_amount_paid
+    processed_count = 0
+    fully_paid_count = 0
     
     with transaction.atomic():
-        for bid in bill_ids:
-            if not bid.isdigit():
-                continue
-            try:
-                bill = SalesBill.objects.get(id=int(bid))
-            except SalesBill.DoesNotExist:
-                continue
+        for bill in bills:
+            if remaining_amount <= Decimal('0.01'):
+                break # Money ran out
             
-            paid = bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
-            outstanding = (bill.net_total or Decimal('0')) - paid
-            if outstanding <= Decimal('0.01'):
-                continue
+            # Calculate this bill's current outstanding
+            current_paid = bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+            bill_outstanding = bill.net_total - current_paid
             
+            if bill_outstanding <= Decimal('0.01'):
+                continue # Skip already paid bills
+                
+            # Determine how much to apply to THIS bill
+            # It's either the full outstanding, or whatever money is left
+            apply_amount = min(remaining_amount, bill_outstanding)
+            
+            # Create the payment for this specific bill
             Payment.objects.create(
                 bill=bill,
                 type=payment_method,
-                amount=outstanding,
+                amount=apply_amount,
                 collected_by_vehicle=vehicle,
                 payment_date=pay_date,
             )
-            total_paid += outstanding
-            processed += 1
             
-            new_paid = paid + outstanding
-            if (bill.net_total or Decimal('0')) - new_paid <= Decimal('0.01'):
+            # Deduct from the remaining cash
+            remaining_amount -= apply_amount
+            processed_count += 1
+            
+            # Check if this bill is now fully paid
+            new_paid_total = current_paid + apply_amount
+            if (bill.net_total or Decimal('0')) - new_paid_total <= Decimal('0.01'):
                 bill.status = 'COMPLETED'
                 bill.save()
-                new_completed += 1
+                fully_paid_count += 1
+            else:
+                # It's a partial payment, so it stays PENDING
+                bill.status = 'PENDING'
+                bill.save()
             
+            # If Cheque, create Cheque record for this specific applied amount
             if payment_method == 'Cheque' and cheque_no and cheque_date_s and cheque_bank_id.isdigit():
                 try:
                     cd = datetime.strptime(cheque_date_s, '%Y-%m-%d').date()
@@ -8592,7 +8619,7 @@ def pay_multiple_bills(request):
                         cheque_no=cheque_no,
                         bank=bank,
                         cheque_date=cd,
-                        amount=outstanding,
+                        amount=apply_amount,
                         sales_bill=bill,
                         customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
                         status='PENDING',
@@ -8600,13 +8627,13 @@ def pay_multiple_bills(request):
                 except Exception as e:
                     logger.warning(f"Multi-pay cheque failed for {bill.invoice_no}: {e}")
     
-    if processed:
-        messages.success(
-            request,
-            f'✅ {processed} bill(s) paid — Rs {total_paid:.2f}. {new_completed} fully cleared.'
-        )
+    if processed_count > 0:
+        msg = f'✅ Payment Rs {total_amount_paid:.2f} applied across {processed_count} bill(s). {fully_paid_count} fully cleared.'
+        if remaining_amount > Decimal('0.01'):
+            msg += f' (Rs {remaining_amount:.2f} leftover could not be applied)'
+        messages.success(request, msg)
     else:
-        messages.warning(request, '⚠️ No bills were processed.')
+        messages.warning(request, '⚠️ No bills were processed (they may already be fully paid).')
     
     return redirect('/credit-list/')
 
@@ -8885,7 +8912,11 @@ def daily_sales_summary(request):
     
     # Apply Vehicle Filter
     if vehicle_id and vehicle_id.isdigit():
-        payments = payments.filter(bill__vehicle_id=int(vehicle_id))
+        # ✅ FIX: Filter payments by the vehicle that COLLECTED the money, not the bill's original vehicle
+        payments = payments.filter(
+            Q(collected_by_vehicle_id=int(vehicle_id)) | 
+            Q(collected_by_vehicle__isnull=True, bill__vehicle_id=int(vehicle_id))
+        )
         returns = returns.filter(vehicle_id=int(vehicle_id))
         expenses = expenses.filter(vehicle_id=int(vehicle_id)) 
         cheques = cheques.filter(sales_bill__vehicle_id=int(vehicle_id))
