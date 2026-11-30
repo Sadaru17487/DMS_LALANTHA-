@@ -163,7 +163,7 @@
                     <td>
                         <input type="checkbox" class="bill-checkbox" 
                             value="{{ item.bill.id }}" 
-                            data-outstanding="{{ item.outstanding|floatformat:2|intcomma }}" 
+                            data-outstanding="{{ item.outstanding|floatformat:2 }}" 
                             data-invoice="{{ item.bill.invoice_no }}" 
                             onchange="updateMultiTotals()">
                     </td>
