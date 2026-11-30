@@ -9509,6 +9509,8 @@ def profit_loss_report(request):
         wb.save(response)
         return response
 
+    is_profit = current_pnl['net_profit'] >= 0
+    
     context = {
         'start_date': start_date.strftime('%Y-%m-%d'),
         'end_date': end_date.strftime('%Y-%m-%d'),

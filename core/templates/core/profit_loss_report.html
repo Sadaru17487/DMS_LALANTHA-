@@ -83,6 +83,17 @@
         <button type="submit" style="padding: 10px 25px; background: #007bff; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; height: 42px;">🔍 Generate</button>
     </form>
 
+    <!-- ✅ NEW: Profit/Loss Status Banner -->
+    <div class="no-print" style="padding: 15px 20px; border-radius: 12px; margin-bottom: 20px; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 10px; 
+        {% if is_profit %} background: #d4edda; color: #155724; border: 2px solid #c3e6cb; 
+        {% else %} background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; {% endif %}">
+        {% if is_profit %}
+            🎉 <strong>Good News!</strong> The business made a NET PROFIT of Rs {{ current.net_profit|floatformat:2 }} during this period.
+        {% else %}
+            ⚠️ <strong>Alert!</strong> The business made a NET LOSS of Rs {{ current.net_profit|floatformat:2 }} during this period.
+        {% endif %}
+    </div>
+
     <!-- P&L Table -->
     <table class="pnl-table">
         <thead>
@@ -91,7 +102,7 @@
                 <th>{{ start_date }} to {{ end_date }}</th>
                 {% if comparison_mode %}
                     <th>{{ prev_start_date }} to {{ prev_end_date }} (Prev)</th>
-                    <th>Difference</th>
+                    <th>Status</th>
                 {% endif %}
             </tr>
         </thead>
@@ -114,13 +125,25 @@
             <tr class="row-sub"><td>Stock Loss (Adjustments)</td><td class="text-red">Rs {{ current.stock_loss|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.stock_loss|floatformat:2 }}</td><td></td>{% endif %}</tr>
             <tr class="row-total"><td>Total Expenses</td><td class="text-red">Rs {{ current.total_expenses|floatformat:2 }}</td>{% if comparison_mode %}<td class="text-red">Rs {{ previous.total_expenses|floatformat:2 }}</td><td></td>{% endif %}</tr>
 
-            <!-- NET PROFIT -->
+            <!-- NET PROFIT ROW -->
             <tr class="row-total" style="background: #f8f0ff; border-bottom: 4px solid #6f42c1;">
                 <td style="color: #6f42c1; font-size: 20px !important;">Net Profit / (Loss)</td>
-                <td class="{% if current.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 22px !important;">Rs {{ current.net_profit|floatformat:2 }}</td>
+                <td class="{% if current.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 22px !important;">
+                    Rs {{ current.net_profit|floatformat:2 }}
+                </td>
                 {% if comparison_mode %}
-                <td class="{% if previous.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 20px !important;">Rs {{ previous.net_profit|floatformat:2 }}</td>
-                <td class="{% if current.net_profit >= previous.net_profit %}text-green{% else %}text-red{% endif %}" style="font-size: 20px !important;">Rs {{ current.net_profit|add:previous.net_profit|floatformat:2 }}</td>
+                <td class="{% if previous.net_profit >= 0 %}text-green{% else %}text-red{% endif %}" style="font-size: 20px !important;">
+                    Rs {{ previous.net_profit|floatformat:2 }}
+                </td>
+                <td>
+                    {% if current.net_profit > previous.net_profit %}
+                        <span style="color: #28a745; font-weight: bold;">📈 Increased</span>
+                    {% elif current.net_profit < previous.net_profit %}
+                        <span style="color: #dc3545; font-weight: bold;">📉 Decreased</span>
+                    {% else %}
+                        <span style="color: #666; font-weight: bold;">➖ No Change</span>
+                    {% endif %}
+                </td>
                 {% endif %}
             </tr>
         </tbody>
