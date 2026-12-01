@@ -1474,3 +1474,20 @@ class Service(models.Model):
         return f"{self.description} - Rs {self.price}"
 
     
+
+class PendingVehicleLoad(models.Model):
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending Approval'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE)
+    product = models.ForeignKey(Product, on_delete=models.CASCADE)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    def __str__(self):
+        return f"{self.product.name} x {self.quantity} to {self.vehicle.vehicle_number} ({self.status})"

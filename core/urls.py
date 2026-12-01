@@ -283,5 +283,7 @@ urlpatterns = [
 
     path('reports/profit-loss/', views.profit_loss_report, name='profit_loss_report'),
 
+    path('approve-loading/', views.approve_stock_loading, name='approve_stock_loading'),
+
     
 ]

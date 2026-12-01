@@ -24,7 +24,7 @@ from django.utils import timezone
 from .decorators import permission_required
 from .forms import ProductForm, VehicleLoadForm, SalesBillForm, EmployeeForm
 from .models import (
-    BadStockLog, Category, Employee, Product, ProductPrice, SystemSettings, VehicleLoad, WarehouseStock, Vehicle, VehicleStock,
+    BadStockLog, Category, Employee, PendingVehicleLoad, Product, ProductPrice, SystemSettings, VehicleLoad, WarehouseStock, Vehicle, VehicleStock,
     SalesBill, SalesItem, Payment, Expense, UserProfile, Customer, 
     Cheque, OnlinePayment, MultiPayment, Bank, Supplier, Purchase, PurchasePayment,
     PurchaseItem, StockMovement, StockTransfer, CreditCollection, DailySession,
@@ -875,23 +875,18 @@ def load_vehicle(request):
         form = VehicleLoadForm(request.POST)
         if form.is_valid():
             vehicle = form.cleaned_data['vehicle']
-            
-            # ✅ Get the selected date
             date_str = request.POST.get('date', '')
-            if date_str:
-                try:
-                    date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
-                except ValueError:
-                    date_obj = date.today()
-            else:
+            
+            try:
+                date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
+            except (ValueError, TypeError):
                 date_obj = date.today()
             
             with transaction.atomic():
-                loaded_count = 0
+                requested_count = 0
                 for item in product_list:
                     product = item['product']
-                    quantity_key = f'qty_{product.id}'
-                    quantity_str = request.POST.get(quantity_key, '0')
+                    quantity_str = request.POST.get(f'qty_{product.id}', '0')
                     
                     try:
                         quantity = Decimal(quantity_str)
@@ -899,46 +894,30 @@ def load_vehicle(request):
                         quantity = Decimal('0')
                     
                     if quantity > 0:
-                        # Warehouse stock
-                        warehouse_stock, created = WarehouseStock.objects.get_or_create(product=product, defaults={'quantity': 0})
+                        # Deduct from warehouse (Reserve the stock)
+                        warehouse_stock = WarehouseStock.objects.get(product=product)
                         if warehouse_stock.quantity < quantity:
                             messages.error(request, f'❌ Not enough stock for {product.name}. Available: {warehouse_stock.quantity}')
-                            return render(request, 'core/load_vehicle.html', {'form': form, 'product_list': product_list})
+                            return redirect('/load/')
                         
                         warehouse_stock.quantity -= quantity
                         warehouse_stock.save()
                         
-                        # Vehicle stock
-                        vehicle_stock, created = VehicleStock.objects.get_or_create(vehicle=vehicle, product=product)
-                        vehicle_stock.quantity += quantity
-                        vehicle_stock.save()
-                        
-                        # ✅ Save VehicleLoad WITH the date
-                        VehicleLoad.objects.create(
+                        # ✅ Create PENDING Request (Do not update Vehicle Stock yet!)
+                        PendingVehicleLoad.objects.create(
                             vehicle=vehicle,
                             product=product,
                             quantity=quantity,
                             date=date_obj,
-                            notes=f"Loaded from warehouse"
+                            requested_by=request.user,
+                            status='PENDING'
                         )
-                        
-                        # ✅ Save StockMovementLog WITH the date
-                        StockMovementLog.objects.create(
-                            vehicle=vehicle,
-                            product=product,
-                            quantity=quantity,
-                            movement_type='LOAD',
-                            date=date_obj,
-                            performed_by=request.user,
-                            notes=f"Loaded from warehouse"
-                        )
-                        
-                        loaded_count += 1
+                        requested_count += 1
                 
-                if loaded_count == 0:
-                    messages.warning(request, 'No products were loaded. Please enter quantities.')
+                if requested_count > 0:
+                    messages.success(request, f'✅ {requested_count} item(s) requested for loading. Waiting for Admin approval.')
                 else:
-                    messages.success(request, f'✅ Successfully loaded {loaded_count} product(s) to {vehicle.vehicle_number} on {date_obj}')
+                    messages.warning(request, 'No products were requested.')
                 return redirect('/load/')
         else:
             messages.error(request, 'Please select a valid vehicle.')
@@ -950,6 +929,62 @@ def load_vehicle(request):
         'product_list': product_list,
         'today': date.today(),
     })
+
+
+@login_required
+@admin_only
+def approve_stock_loading(request):
+    pending_loads = PendingVehicleLoad.objects.filter(status='PENDING').select_related('vehicle', 'product', 'requested_by').order_by('-created_at')
+    
+    if request.method == 'POST':
+        load_id = request.POST.get('load_id')
+        action = request.POST.get('action')
+        
+        try:
+            pending = PendingVehicleLoad.objects.get(id=load_id, status='PENDING')
+        except PendingVehicleLoad.DoesNotExist:
+            messages.error(request, 'Request not found.')
+            return redirect('/approve-loading/')
+            
+        with transaction.atomic():
+            if action == 'approve':
+                # ✅ NOW update the actual vehicle stock
+                vehicle_stock, _ = VehicleStock.objects.get_or_create(vehicle=pending.vehicle, product=pending.product)
+                vehicle_stock.quantity += pending.quantity
+                vehicle_stock.save()
+                
+                # Save Log
+                StockMovementLog.objects.create(
+                    vehicle=pending.vehicle,
+                    product=pending.product,
+                    quantity=pending.quantity,
+                    movement_type='LOAD',
+                    date=pending.date,
+                    performed_by=request.user,
+                    notes=f"Approved load from {pending.requested_by.username}"
+                )
+                
+                pending.status = 'APPROVED'
+                pending.save()
+                messages.success(request, f'✅ Approved loading of {pending.quantity} {pending.product.name} to {pending.vehicle.vehicle_number}.')
+                
+            elif action == 'reject':
+                # Revert the warehouse stock since it was rejected
+                warehouse_stock = WarehouseStock.objects.get(product=pending.product)
+                warehouse_stock.quantity += pending.quantity
+                warehouse_stock.save()
+                
+                pending.status = 'REJECTED'
+                pending.save()
+                messages.warning(request, f'❌ Rejected loading of {pending.quantity} {pending.product.name}. Stock returned to warehouse.')
+                
+        return redirect('/approve-loading/')
+
+    context = {
+        'pending_loads': pending_loads,
+        'total_pending': pending_loads.count(),
+    }
+    return render(request, 'core/approve_loading.html', context)
 
 
 @login_required

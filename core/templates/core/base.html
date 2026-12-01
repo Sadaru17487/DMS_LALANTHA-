@@ -298,6 +298,12 @@
             <i class="fas fa-truck-loading"></i> Load Vehicle
         </a>
         {% endif %}
+
+        {% if request.user.is_superuser or request.user.profile.role == 'Admin' %}
+        <a href="/approve-loading/" class="{% if 'approve-loading' in request.path %}active{% endif %}">
+            Approve Loading
+        </a>
+        {% endif %}
         
         {% if request.user.profile|has_perm:'vehicle_transfer' %}
         <a href="/transfers/" class="{% if 'transfer' in request.path %}active{% endif %}">
