@@ -305,6 +305,7 @@
         </a>
         {% endif %}
         
+        
         {% if request.user.profile|has_perm:'vehicle_transfer' %}
         <a href="/transfers/" class="{% if 'transfer' in request.path %}active{% endif %}">
             <i class="fas fa-exchange-alt"></i> Vehicle Transfer
