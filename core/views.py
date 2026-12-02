@@ -2127,7 +2127,7 @@ def cheque_list(request):
     start_date = request.GET.get('start_date', '')
     end_date = request.GET.get('end_date', '')
     if start_date:
-        cheques = cheques.filter(date__gte=start_date)
+        cheques = cheques.filter(date__gte=start_date) 
     if end_date:
         cheques = cheques.filter(date__lte=end_date)
     
