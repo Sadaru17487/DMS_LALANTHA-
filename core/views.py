@@ -932,7 +932,7 @@ def load_vehicle(request):
 
 
 @login_required
-@admin_only
+@permission_required('approve_loads')
 def approve_stock_loading(request):
     pending_loads = PendingVehicleLoad.objects.filter(status='PENDING').select_related('vehicle', 'product', 'requested_by').order_by('-created_at')
     
