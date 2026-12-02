@@ -549,6 +549,7 @@ def credit_collection_return(request):
                             cheque_no=cheque_no,
                             bank=bank,
                             cheque_date=cd,
+                            date=bill.date,
                             amount=amount,
                             sales_bill=bill,
                             customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
@@ -3075,8 +3076,12 @@ def create_sales_bill(request):
                                 try:
                                     bank = Bank.objects.get(id=bank_id)
                                     Cheque.objects.create(
-                                        cheque_no=cheque_no, bank=bank, cheque_date=cheque_date,
-                                        amount=cheque_amount, customer_name=bill.shop_name or 'N/A',
+                                        cheque_no=cheque_no,
+                                        date=bill.date,
+                                        bank=bank,
+                                        cheque_date=cheque_date,
+                                        amount=cheque_amount, 
+                                        customer_name=bill.shop_name or 'N/A',
                                         sales_bill=bill, status='PENDING'
                                     )
                                 except Bank.DoesNotExist:
@@ -4483,6 +4488,7 @@ def pay_credit_bill(request):
                             cheque_no=cheque_no,
                             bank=bank,
                             cheque_date=cheque_date,
+                            date=bill.date,
                             amount=amount,
                             customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
                             sales_bill=bill,
