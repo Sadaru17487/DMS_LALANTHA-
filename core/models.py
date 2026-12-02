@@ -769,6 +769,7 @@ class Cheque(models.Model):
     ]
     
     # Cheque Details
+    date = models.DateField()
     cheque_no = models.CharField(max_length=50)
     bank = models.ForeignKey(Bank, on_delete=models.PROTECT, related_name='cheques')
     cheque_date = models.DateField()

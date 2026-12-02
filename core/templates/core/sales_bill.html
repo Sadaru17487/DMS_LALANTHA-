@@ -321,38 +321,6 @@
             <div class="cart-section">
                 <div class="section-title">
                     <h3>🛒 Current Bill Items</h3>
-                    <div class="return-toggle-wrapper">
-                        <div class="return-toggle">
-                            <label for="returnMode">🔄 SALES RETURN</label>
-                            <input type="checkbox" id="returnMode" onchange="toggleReturnMode()">
-                        </div>
-                        <div id="returnTypeSection">
-                            <div style="font-weight: 600; font-size: 13px; color: #555; margin-bottom: 8px;">Return Type:</div>
-                            <div class="radio-group">
-                                <label>
-                                    <input type="radio" name="return_type" value="GOOD" checked onchange="updateReturnWarning()">
-                                    ✅ Good Return <span style="font-size: 12px; color: #888;">(stock added back)</span>
-                                </label>
-                                <label>
-                                    <input type="radio" name="return_type" value="BAD" onchange="updateReturnWarning()">
-                                    ❌ Bad Return <span style="font-size: 12px; color: #888;">(stock NOT added back)</span>
-                                </label>
-                            </div>
-                            <div style="margin-top: 8px;">
-                                <label style="font-weight: 600; font-size: 13px; color: #555;">Reason</label>
-                                <select id="returnReason" name="return_reason">
-                                    <option value="DAMAGED">Damaged</option>
-                                    <option value="EXPIRED">Expired</option>
-                                    <option value="WRONG_PRODUCT">Wrong Product</option>
-                                    <option value="CUSTOMER_REQUEST">Customer Request</option>
-                                    <option value="OTHER">Other</option>
-                                </select>
-                            </div>
-                            <div id="badReturnWarning" class="bad-return-warning">
-                                ⚠️ <strong>Bad Return:</strong> Stock will NOT be added back to the vehicle.
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Regular Items -->

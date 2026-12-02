@@ -2126,9 +2126,9 @@ def cheque_list(request):
     start_date = request.GET.get('start_date', '')
     end_date = request.GET.get('end_date', '')
     if start_date:
-        cheques = cheques.filter(created_at__date__gte=start_date)
+        cheques = cheques.filter(date__gte=start_date)
     if end_date:
-        cheques = cheques.filter(created_at__date__lte=end_date)
+        cheques = cheques.filter(date__lte=end_date)
     
     # Bank filter
     bank_id = request.GET.get('bank', '')
@@ -4100,25 +4100,6 @@ def sales_print(request, bill_id):
         'status': status,
     }
     return render(request, 'core/sales_print.html', context)
-
-
-@login_required
-@permission_required('create_sales')
-def sales_edit(request, bill_id):
-    """Edit a sales bill (only for DRAFT status)"""
-    bill = get_object_or_404(SalesBill, id=bill_id)
-    
-    if bill.status != 'DRAFT':
-        messages.error(request, f'Cannot edit a bill with status: {bill.get_status_display()}')
-        return redirect('core:sales_list')
-    
-    # Get existing items
-    items = bill.items.all().select_related('product')
-    payments = bill.payments.all()
-    
-    # Redirect to sales page with bill data (pre-fill)
-    # We'll pre-populate the sales form with existing data
-    return redirect(f'/sales/?edit={bill.id}&invoice_no={bill.invoice_no}')
 
 
 @login_required
@@ -8903,7 +8884,7 @@ def edit_sales_bill(request, bill_id):
             return redirect(f'/sales/edit/{bill.id}/')
 
     # GET Request
-    items = bill.items.all()
+    items = bill.items.all().select_related('product')
     payments = bill.payments.all()
     
     context = {
@@ -8941,8 +8922,8 @@ def daily_sales_summary(request):
     returns = SalesReturn.objects.filter(date=target_date).select_related('original_invoice', 'vehicle')
     expenses = Expense.objects.filter(date=target_date)
     
-    # ✅ FIX: Get ALL cheques created today (New Sales + Credit Collections)
-    cheques = Cheque.objects.filter(created_at__date=target_date).select_related('sales_bill', 'bank')
+    # ✅ FIX: Use the 'date' field (the date you selected when entering it), not 'created_at'
+    cheques = Cheque.objects.filter(date=target_date).select_related('sales_bill', 'bank')
     
     # Apply Vehicle Filter
     if vehicle_id and vehicle_id.isdigit():
