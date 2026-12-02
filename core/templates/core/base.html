@@ -299,9 +299,9 @@
         </a>
         {% endif %}
 
-        {% if request.user.is_superuser or request.user.profile.role == 'Admin' %}
+        {% if request.user.is_superuser or request.user.profile|has_perm:'load_vehicle' %}
         <a href="/approve-loading/" class="{% if 'approve-loading' in request.path %}active{% endif %}">
-            Approve Loading
+            📦 Approve Loading
         </a>
         {% endif %}
         

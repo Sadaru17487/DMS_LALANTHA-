@@ -894,7 +894,7 @@ def load_vehicle(request):
                         quantity = Decimal('0')
                     
                     if quantity > 0:
-                        # Deduct from warehouse (Reserve the stock)
+                        # Deduct from warehouse immediately
                         warehouse_stock = WarehouseStock.objects.get(product=product)
                         if warehouse_stock.quantity < quantity:
                             messages.error(request, f'❌ Not enough stock for {product.name}. Available: {warehouse_stock.quantity}')
@@ -903,7 +903,7 @@ def load_vehicle(request):
                         warehouse_stock.quantity -= quantity
                         warehouse_stock.save()
                         
-                        # ✅ Create PENDING Request (Do not update Vehicle Stock yet!)
+                        # Create PENDING Request
                         PendingVehicleLoad.objects.create(
                             vehicle=vehicle,
                             product=product,
@@ -915,7 +915,7 @@ def load_vehicle(request):
                         requested_count += 1
                 
                 if requested_count > 0:
-                    messages.success(request, f'✅ {requested_count} item(s) requested for loading. Waiting for Admin approval.')
+                    messages.success(request, f'✅ {requested_count} item(s) requested for loading. Waiting for approval.')
                 else:
                     messages.warning(request, 'No products were requested.')
                 return redirect('/load/')
@@ -930,9 +930,8 @@ def load_vehicle(request):
         'today': date.today(),
     })
 
-
 @login_required
-@permission_required('approve_loads')
+@permission_required('load_vehicle') # ✅ Users can access this if they have load permission
 def approve_stock_loading(request):
     pending_loads = PendingVehicleLoad.objects.filter(status='PENDING').select_related('vehicle', 'product', 'requested_by').order_by('-created_at')
     
@@ -948,7 +947,7 @@ def approve_stock_loading(request):
             
         with transaction.atomic():
             if action == 'approve':
-                # ✅ NOW update the actual vehicle stock
+                # Update the actual vehicle stock
                 vehicle_stock, _ = VehicleStock.objects.get_or_create(vehicle=pending.vehicle, product=pending.product)
                 vehicle_stock.quantity += pending.quantity
                 vehicle_stock.save()
@@ -969,7 +968,7 @@ def approve_stock_loading(request):
                 messages.success(request, f'✅ Approved loading of {pending.quantity} {pending.product.name} to {pending.vehicle.vehicle_number}.')
                 
             elif action == 'reject':
-                # Revert the warehouse stock since it was rejected
+                # Revert the warehouse stock
                 warehouse_stock = WarehouseStock.objects.get(product=pending.product)
                 warehouse_stock.quantity += pending.quantity
                 warehouse_stock.save()
