@@ -241,7 +241,7 @@ def credit_list(request):
     
     bills = SalesBill.objects.filter(
         Q(id__in=credit_bill_ids) | Q(id__in=pending_bill_ids)
-    ).select_related('vehicle', 'rep').order_by('-date', '-created_at')
+    ).select_related('vehicle', 'rep').order_by('date', 'created_at') 
     
     # ============================================================
     # FILTERS (applied AFTER the base queryset is built)
@@ -6545,12 +6545,15 @@ def sales_credit_report(request):
             collection_status = collection.status if collection else 'PENDING'
             collection_rep = collection.rep.name if collection and collection.rep else None
 
+            age_days = (today - bill.date).days
+
             bill_data.append({
                 'bill': bill,
                 'paid': paid_amount,
                 'outstanding': outstanding,
                 'collection_status': collection_status,
                 'collection_rep': collection_rep,
+                'age_days': age_days,
             })
 
         total_customers = len(customers_set)
@@ -6607,6 +6610,7 @@ def sales_credit_report(request):
                     ws.append([
                         item['bill'].invoice_no,
                         item['bill'].date.strftime('%Y-%m-%d'),
+                        item['age_days'],
                         item['bill'].shop_name or 'N/A',
                         item['bill'].vehicle.vehicle_number if item['bill'].vehicle else 'N/A',
                         float(item['bill'].net_total),

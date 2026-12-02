@@ -281,6 +281,7 @@
                     <tr>
                         <th>Invoice</th>
                         <th>Date</th>
+                        <th>Age</th>
                         <th>Customer</th>
                         <th>Vehicle</th>
                         <th style="text-align:right;">Total Amount</th>
@@ -307,6 +308,19 @@
                         <tr>
                             <td><a href="/sales-detail/{{ item.bill.id }}/" style="color:#007bff; text-decoration:none;">{{ item.bill.invoice_no }}</a></td>
                             <td>{{ item.bill.date|date:"Y-m-d" }}</td>
+                            <td>
+                                <!-- ✅ NEW: Age Badge with Color Logic -->
+                                <span style="font-weight: 600; padding: 3px 10px; border-radius: 12px; font-size: 12px; 
+                                    {% if item.age_days <= 14 %}
+                                        background: #d4edda; color: #155724;
+                                    {% elif item.age_days <= 30 %}
+                                        background: #fff3cd; color: #856404;
+                                    {% else %}
+                                        background: #f8d7da; color: #721c24;
+                                    {% endif %}">
+                                    {{ item.age_days }} days
+                                </span>
+                            </td>
                             <td>{{ item.bill.shop_name|default:"-" }}</td>
                             <td>{{ item.bill.vehicle.vehicle_number|default:"-" }}</td>
                             <td style="text-align:right; font-weight:600;">Rs {{ item.bill.net_total|floatformat:2 }}</td>
@@ -320,7 +334,7 @@
                             <td>{{ item.collection_rep|default:"-" }}</td>
                         </tr>
                         {% empty %}
-                        <tr><td colspan="9" style="text-align:center;color:#999;padding:20px;">No outstanding credit bills found for this vehicle.</td></tr>
+                        <tr><td colspan="10" style="text-align:center;color:#999;padding:20px;">No outstanding credit bills found for this vehicle.</td></tr>
                         {% endfor %}
                     {% else %}
                         {% for item in vehicle_summary_list %}
