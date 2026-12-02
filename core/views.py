@@ -3082,7 +3082,8 @@ def create_sales_bill(request):
                                         date=bill.date,
                                         amount=cheque_amount, 
                                         customer_name=bill.shop_name or 'N/A',
-                                        sales_bill=bill, status='PENDING'
+                                        sales_bill=bill, 
+                                        status='PENDING'
                                     )
                                 except Bank.DoesNotExist:
                                     pass
@@ -3104,22 +3105,30 @@ def create_sales_bill(request):
                                 try:
                                     bank = Bank.objects.get(id=request.POST.get('multi_cheque_bank_1', ''))
                                     Cheque.objects.create(
-                                        cheque_no=request.POST.get('multi_cheque_no_1', ''), bank=bank, 
+                                        cheque_no=request.POST.get('multi_cheque_no_1', ''), 
+                                        bank=bank, 
                                         cheque_date=request.POST.get('multi_cheque_date_1', ''),
-                                        amount=multi_amount1, sales_bill=bill, status='PENDING'
+                                        date=bill.date, # 👈 ADD THIS
+                                        amount=multi_amount1, 
+                                        sales_bill=bill, 
+                                        status='PENDING'
                                     )
-                                except: pass
+                                except Exception: pass
                                 
                             Payment.objects.create(bill=bill, type=multi_type2, amount=multi_amount2, payment_date=bill.date)
                             if multi_type2 == 'Cheque':
                                 try:
                                     bank = Bank.objects.get(id=request.POST.get('multi_cheque_bank_2', ''))
                                     Cheque.objects.create(
-                                        cheque_no=request.POST.get('multi_cheque_no_2', ''), bank=bank, 
+                                        cheque_no=request.POST.get('multi_cheque_no_2', ''), 
+                                        bank=bank, 
                                         cheque_date=request.POST.get('multi_cheque_date_2', ''),
-                                        amount=multi_amount2, sales_bill=bill, status='PENDING'
+                                        date=bill.date, # 👈 ADD THIS
+                                        amount=multi_amount2, 
+                                        sales_bill=bill, 
+                                        status='PENDING'
                                     )
-                                except: pass
+                                except Exception: pass
 
                     # SAVE TO SESSION =====
                     try:
