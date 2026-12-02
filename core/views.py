@@ -3077,9 +3077,9 @@ def create_sales_bill(request):
                                     bank = Bank.objects.get(id=bank_id)
                                     Cheque.objects.create(
                                         cheque_no=cheque_no,
-                                        date=bill.date,
                                         bank=bank,
                                         cheque_date=cheque_date,
+                                        date=bill.date,
                                         amount=cheque_amount, 
                                         customer_name=bill.shop_name or 'N/A',
                                         sales_bill=bill, status='PENDING'
@@ -3121,7 +3121,7 @@ def create_sales_bill(request):
                                     )
                                 except: pass
 
-                    # ===== SAVE TO SESSION =====
+                    # SAVE TO SESSION =====
                     try:
                         if bill.vehicle: request.session['last_vehicle_id'] = int(bill.vehicle.id)
                         if bill.rep: request.session['last_rep_id'] = int(bill.rep.id)
@@ -4488,7 +4488,7 @@ def pay_credit_bill(request):
                             cheque_no=cheque_no,
                             bank=bank,
                             cheque_date=cheque_date,
-                            date=bill.date,
+                            date=payment_date,
                             amount=amount,
                             customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
                             sales_bill=bill,
