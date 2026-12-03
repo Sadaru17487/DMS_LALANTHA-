@@ -675,6 +675,15 @@ document.addEventListener('DOMContentLoaded', function() {
         if (payBtn) payBtn.click();
     }
 });
+
+// ============================================================
+// ✅ FIX: CLEAR SELECTED BILLS AFTER MULTI-PAY SUBMIT
+// ============================================================
+document.getElementById('multiPayForm').addEventListener('submit', function(e) {
+    // Clear the session storage so the bottom bar disappears on page reload
+    sessionStorage.removeItem('selectedCreditBills');
+});
+
 </script>
 
 {% endblock %}
