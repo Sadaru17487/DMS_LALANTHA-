@@ -2877,8 +2877,13 @@ def create_sales_bill(request):
                             bill.shop_code = customer_code
                         else:
                             bill.shop_code = ''
+
+                    # ============================================================
+                    # ✅ PASS 1: COLLECT AND VALIDATE ALL ITEMS FIRST
+                    # ============================================================
+                    validation_errors = []
+                    parsed_items = []
                     
-                    # ===== PROCESS ITEMS =====
                     for i in range(1, MAX_ITEMS + 1):
                         product_id = request.POST.get(f'product_{i}')
                         quantity_str = request.POST.get(f'qty_{i}', '0')
@@ -2890,7 +2895,6 @@ def create_sales_bill(request):
                         discount_type = request.POST.get(f'discount_type_{i}', '')
                         discount_value_str = request.POST.get(f'discount_value_{i}', '0')
                         
-                        # Skip empty rows
                         if not product_id or not quantity_str or quantity_str == '0':
                             continue
                         
@@ -2919,7 +2923,6 @@ def create_sales_bill(request):
                         
                         discount_value = Decimal(discount_value_str) if discount_value_str else Decimal('0')
                         
-                        # Calculate line total with item discount
                         line_total = quantity * rate
                         if discount_type == 'PERCENTAGE' and discount_value > 0:
                             line_total = line_total - (line_total * discount_value / 100)
@@ -2932,26 +2935,17 @@ def create_sales_bill(request):
                         discounted_rate = line_total / quantity if quantity != 0 else Decimal('0')
                         total = line_total
                         
-                        # ===== STOCK HANDLING =====
+                        # ✅ STOCK VALIDATION (No stock is modified here!)
                         if quantity > 0:
                             vehicle_stock = VehicleStock.objects.filter(vehicle=vehicle, product=product).first()
                             if not vehicle_stock:
-                                messages.error(request, f'❌ {product.name} is not loaded on {vehicle.vehicle_number}.')
-                                return redirect('/sales/')
+                                validation_errors.append(f"❌ {product.name} is not loaded on {vehicle.vehicle_number}.")
+                                continue
                             if vehicle_stock.quantity < quantity:
-                                messages.error(request, f'❌ Not enough stock on {vehicle.vehicle_number} for {product.name}. Available: {vehicle_stock.quantity}')
-                                return redirect('/sales/')
-                            vehicle_stock.quantity -= quantity
-                            vehicle_stock.save()
-                        elif quantity < 0:
-                            abs_qty = abs(quantity)
-                            if return_type == 'GOOD':
-                                vehicle_stock, created = VehicleStock.objects.get_or_create(vehicle=vehicle, product=product)
-                                vehicle_stock.quantity += abs_qty
-                                vehicle_stock.save()
+                                validation_errors.append(f"❌ Not enough stock on {vehicle.vehicle_number} for {product.name}. Available: {vehicle_stock.quantity}")
+                                continue
                         
-                        subtotal += total
-                        items_to_save.append({
+                        parsed_items.append({
                             'product': product,
                             'quantity': quantity,
                             'rate': rate,
@@ -2966,11 +2960,39 @@ def create_sales_bill(request):
                             'return_reason': return_reason if is_return and quantity < 0 else None,
                         })
                     
-                    if not items_to_save:
+                    # ✅ If validation failed, STOP HERE. No stock was changed.
+                    if validation_errors:
+                        for err in validation_errors:
+                            messages.error(request, err)
+                        return redirect('/sales/')
+                    
+                    if not parsed_items:
                         messages.error(request, '❌ No valid items were found in the bill.')
                         return redirect('/sales/')
                     
-                    # ===== CALCULATE BILL DISCOUNT (AFTER ITEM LOOP) =====
+                    # ============================================================
+                    # ✅ PASS 2: DEDUCT STOCK & SAVE ITEMS (Only runs if validation passed)
+                    # ============================================================
+                    for item in parsed_items:
+                        product = item['product']
+                        quantity = item['quantity']
+                        
+                        # Deduct stock
+                        if quantity > 0:
+                            vehicle_stock = VehicleStock.objects.filter(vehicle=vehicle, product=product).first()
+                            vehicle_stock.quantity -= quantity
+                            vehicle_stock.save()
+                        elif quantity < 0:
+                            abs_qty = abs(quantity)
+                            if return_type == 'GOOD':
+                                vehicle_stock, created = VehicleStock.objects.get_or_create(vehicle=vehicle, product=product)
+                                vehicle_stock.quantity += abs_qty
+                                vehicle_stock.save()
+                        
+                        subtotal += item['total']
+                        items_to_save.append(item)
+                    
+                    # ===== CALCULATE BILL DISCOUNT =====
                     bill.subtotal = subtotal
                     bill_discount_type = request.POST.get('bill_discount_type', '')
                     bill_discount_value_str = request.POST.get('bill_discount_value', '0')
