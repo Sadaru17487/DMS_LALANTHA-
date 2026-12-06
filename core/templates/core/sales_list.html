@@ -166,36 +166,36 @@
         </table>
     </div>
 
-    {% if sales.has_other_pages %}
-    <div class="pagination-container">
-        <!-- Previous Button -->
-        {% if sales.has_previous %}
-            <a href="?page={{ sales.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">← PREV</a>
-        {% else %}
-            <span class="disabled">← PREV</span>
-        {% endif %}
-
-        <!-- Page Numbers -->
-        {% for i in sales.paginator.page_range %}
-            {% if sales.number == i %}
-                <span class="current-page">{{ i }}</span>
-            {% elif i > sales.number|add:'-3' and i < sales.number|add:'3' %}
-                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
-            {% elif i == 1 or i == sales.paginator.num_pages %}
-                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
-            {% elif i == sales.number|add:'-4' or i == sales.number|add:'4' %}
-                <span class="ellipsis">...</span>
+    {% if bills.has_other_pages %}
+        <div class="pagination-container">
+            <!-- Previous Button -->
+            {% if bills.has_previous %}
+                <a href="?page={{ bills.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">← PREV</a>
+            {% else %}
+                <span class="disabled">← PREV</span>
             {% endif %}
-        {% endfor %}
 
-        <!-- Next Button -->
-        {% if sales.has_next %}
-            <a href="?page={{ sales.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">NEXT →</a>
-        {% else %}
-            <span class="disabled">NEXT →</span>
-        {% endif %}
-    </div>
-    {% endif %}
+            <!-- Page Numbers -->
+            {% for i in bills.paginator.page_range %}
+                {% if bills.number == i %}
+                    <span class="current-page">{{ i }}</span>
+                {% elif i > bills.number|add:'-3' and i < bills.number|add:'3' %}
+                    <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+                {% elif i == 1 or i == bills.paginator.num_pages %}
+                    <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+                {% elif i == bills.number|add:'-4' or i == bills.number|add:'4' %}
+                    <span class="ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+
+            <!-- Next Button -->
+            {% if bills.has_next %}
+                <a href="?page={{ bills.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">NEXT →</a>
+            {% else %}
+                <span class="disabled">NEXT →</span>
+            {% endif %}
+        </div>
+{% endif %}
     
     <div class="footer">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System

@@ -221,7 +221,7 @@ def sales_list(request):
         paginated_bills = paginator.page(1)
     except EmptyPage:
         paginated_bills = paginator.page(paginator.num_pages)
-
+        
     context = {
         'bills': paginated_bills,
         'vehicles': vehicles,
