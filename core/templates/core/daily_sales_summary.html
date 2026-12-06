@@ -16,6 +16,56 @@
     .summary-table td { padding: 12px; border-bottom: 1px solid #d1c4e9; font-weight: 600; }
     .summary-table tr:last-child td { border-bottom: none; font-size: 20px; color: #6f42c1; font-weight: 800; }
     .summary-table .amount { text-align: right; font-family: monospace; }
+
+    .report-section { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 25px; }
+    .report-section h3 { margin-top: 0; color: #1a2634; border-bottom: 2px solid #e0e4eb; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .report-table th { background: #f8f9fc; padding: 10px; text-align: left; border-bottom: 2px solid #e0e4eb; }
+    .report-table td { padding: 10px; border-bottom: 1px solid #eee; }
+    .report-table tr:last-child td { border-bottom: none; }
+    
+    .summary-table-container { background: #f8f0ff; border: 2px solid #6f42c1; border-radius: 12px; padding: 20px; margin-bottom: 30px; }
+    .summary-table-container h3 { color: #6f42c1; margin-top: 0; text-align: center; }
+    .summary-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+    .summary-table td { padding: 12px; border-bottom: 1px solid #d1c4e9; font-weight: 600; }
+    .summary-table tr:last-child td { border-bottom: none; font-size: 20px; color: #6f42c1; font-weight: 800; }
+    .summary-table .amount { text-align: right; font-family: monospace; }
+
+    @media print {
+        /* Hide everything by default */
+        body * {
+            visibility: hidden;
+        }
+        
+        /* Show only the specific summary container and its children */
+        .print-only-summary, .print-only-summary * {
+            visibility: visible;
+        }
+        
+        /* Position the summary at the top left of the printed page */
+        .print-only-summary {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: white !important;
+            border: none !important; /* Optional: Remove purple border for cleaner print */
+            box-shadow: none !important;
+        }
+
+        /* Hide the buttons and forms inside the summary if any */
+        .no-print {
+            display: none !important;
+        }
+        
+        /* Force background colors to print (for the purple rows) */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+    }
 </style>
 
 <div class="container">
@@ -195,7 +245,8 @@
     </div>
 
     <!-- 8. Final Summary Table (Bottom) -->
-    <div class="summary-table-container">
+    <!-- ✅ Added 'print-only-summary' class here -->
+    <div class="summary-table-container print-only-summary">
         <h3>📈 System Summary</h3>
         <table class="summary-table">
             <tr>
@@ -251,33 +302,35 @@
         </table>
     </div>       
 
-        <div style="margin-top: 25px; text-align: center; border-top: 1px solid #d1c4e9; padding-top: 20px;">
-            {% if is_locked %}
-                <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; font-weight: bold; display: inline-block;">
-                    🔒 Data entry is LOCKED up to {{ locked_until_date|date:"Y-m-d" }}.
-                </div>
+    <!-- ✅ Added 'no-print' class here so the lock button doesn't show on paper -->
+    <div class="no-print" style="margin-top: 25px; text-align: center; border-top: 1px solid #d1c4e9; padding-top: 20px;">
+        {% if is_locked %}
+            <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 8px; font-weight: bold; display: inline-block;">
+                🔒 Data entry is LOCKED up to {{ locked_until_date|date:"Y-m-d" }}.
+            </div>
+        {% else %}
+            <!-- Only show the button if "All Vehicles" is selected -->
+            {% if not selected_vehicle %}
+                <form method="POST" action="/reports/lock-day/" style="display: inline-block;">
+                    {% csrf_token %}
+                    <input type="hidden" name="date" value="{{ selected_date }}">
+                    <input type="hidden" name="vehicle" value="">
+                    <button type="submit" onclick="return confirm('⚠️ WARNING: This will lock ALL data entry for {{ selected_date }} and all previous days. You cannot undo this. Are you sure?');" 
+                            style="padding: 15px 40px; background: #6f42c1; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(111, 66, 193, 0.3);">
+                        🔒 Complete Entry & Lock Day
+                    </button>
+                </form>
+                <p style="color: #666; font-size: 12px; margin-top: 10px;">
+                    This will prevent adding, editing, or deleting any data on or before this date.
+                </p>
             {% else %}
-                <!-- Only show the button if "All Vehicles" is selected -->
-                {% if not selected_vehicle %}
-                    <form method="POST" action="/reports/lock-day/" style="display: inline-block;">
-                        {% csrf_token %}
-                        <input type="hidden" name="date" value="{{ selected_date }}">
-                        <input type="hidden" name="vehicle" value="">
-                        <button type="submit" onclick="return confirm('⚠️ WARNING: This will lock ALL data entry for {{ selected_date }} and all previous days. You cannot undo this. Are you sure?');" 
-                                style="padding: 15px 40px; background: #6f42c1; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(111, 66, 193, 0.3);">
-                            🔒 Complete Entry & Lock Day
-                        </button>
-                    </form>
-                    <p style="color: #666; font-size: 12px; margin-top: 10px;">
-                        This will prevent adding, editing, or deleting any data on or before this date.
-                    </p>
-                {% else %}
-                    <p style="color: #856404; background: #fff3cd; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600;">
-                        ⚠️ Select "All Vehicles" to enable the "Complete Entry" locking button.
-                    </p>
-                {% endif %}
+                <p style="color: #856404; background: #fff3cd; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600;">
+                    ⚠️ Select "All Vehicles" to enable the "Complete Entry" locking button.
+                </p>
             {% endif %}
-        </div>
+        {% endif %}
+    </div>
+
 </div>
 
 {% endblock %}

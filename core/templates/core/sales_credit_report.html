@@ -200,6 +200,52 @@
         .filter-box .filter-group select { min-width: 100%; }
         .filter-box .btn-excel { margin-left: 0; }
     }
+
+    /* ✅ NEW PRINT STYLES (Compressed & Focused) */
+    @media print {
+        /* Hide everything on the page by default */
+        body * {
+            visibility: hidden;
+        }
+        
+        /* Make ONLY the printable area and its children visible */
+        .print-area, .print-area * {
+            visibility: visible;
+        }
+        
+        /* Position the printable area at the very top of the page */
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Remove box shadows and borders to save ink and space */
+        .card {
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        /* Hide the "Back to Summary" button if it's visible */
+        .no-print {
+            display: none !important;
+        }
+        
+        /* Ensure background colors print (for badges and table headers) */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        
+        /* Compress the table slightly for printing */
+        table { font-size: 12px; }
+        table th, table td { padding: 6px 8px; }
+    }
 </style>
 
 <div class="report-container">
@@ -267,7 +313,7 @@
     </div>
 
     <!-- Main Table -->
-    <div class="card">
+    <div class="card print-area">
         <h3>
             {% if show_detail %}
                 📋 Credit Bills for {{ selected_vehicle_obj.vehicle_number|default:"Selected Vehicle" }}
@@ -275,6 +321,7 @@
                 📊 Summary by Vehicle
             {% endif %}
         </h3>
+
         <div class="table-container">
             <table>
                 <thead>
@@ -304,13 +351,12 @@
                     {% endif %}
                 </thead>
                 <tbody>
-                    {% if show_detail %}
+                   {% if show_detail %}
                         {% for item in bill_data %}
                         <tr>
                             <td><a href="/sales-detail/{{ item.bill.id }}/" style="color:#007bff; text-decoration:none;">{{ item.bill.invoice_no }}</a></td>
                             <td>{{ item.bill.date|date:"Y-m-d" }}</td>
                             <td>
-                                <!-- ✅ NEW: Age Badge with Color Logic -->
                                 <span style="font-weight: 600; padding: 3px 10px; border-radius: 12px; font-size: 12px; 
                                     {% if item.age_days <= 14 %}
                                         background: #d4edda; color: #155724;
@@ -358,11 +404,12 @@
                         <tr><td colspan="7" style="text-align:center;color:#999;padding:20px;">No outstanding credit sales found.</td></tr>
                         {% endfor %}
                     {% endif %}
+
                 </tbody>
             </table>
         </div>
         {% if show_detail %}
-        <div style="margin-top:15px;">
+        <div class="no-print" style="margin-top:15px;">
             <a href="?start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-sm btn-secondary" style="padding:6px 16px; background:#6c757d; color:white; border-radius:4px; text-decoration:none;">← Back to Summary</a>
         </div>
         {% endif %}
