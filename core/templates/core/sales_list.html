@@ -6,6 +6,55 @@
 
 {% block content %}
 
+
+<style>
+    
+    .pagination-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 20px;
+        margin-bottom: 30px;
+        gap: 5px;
+    }
+    .pagination-container a, 
+    .pagination-container span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 36px;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        color: #555;
+        background: white;
+        border: 1px solid #e0e4eb;
+        transition: all 0.2s;
+    }
+    .pagination-container a:hover {
+        background: #f8f9fc;
+        color: #007bff;
+        border-color: #007bff;
+    }
+    .pagination-container .current-page {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+    .pagination-container .disabled {
+        color: #ccc;
+        cursor: not-allowed;
+        background: #fafbfc;
+    }
+    .pagination-container .ellipsis {
+        border: none;
+        background: transparent;
+    }
+</style>
+
 <div class="container">
     <!-- Page Title -->
     <div class="page-title">
@@ -116,6 +165,37 @@
             </tbody>
         </table>
     </div>
+
+    {% if sales.has_other_pages %}
+    <div class="pagination-container">
+        <!-- Previous Button -->
+        {% if sales.has_previous %}
+            <a href="?page={{ sales.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">← PREV</a>
+        {% else %}
+            <span class="disabled">← PREV</span>
+        {% endif %}
+
+        <!-- Page Numbers -->
+        {% for i in sales.paginator.page_range %}
+            {% if sales.number == i %}
+                <span class="current-page">{{ i }}</span>
+            {% elif i > sales.number|add:'-3' and i < sales.number|add:'3' %}
+                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+            {% elif i == 1 or i == sales.paginator.num_pages %}
+                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+            {% elif i == sales.number|add:'-4' or i == sales.number|add:'4' %}
+                <span class="ellipsis">...</span>
+            {% endif %}
+        {% endfor %}
+
+        <!-- Next Button -->
+        {% if sales.has_next %}
+            <a href="?page={{ sales.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">NEXT →</a>
+        {% else %}
+            <span class="disabled">NEXT →</span>
+        {% endif %}
+    </div>
+    {% endif %}
     
     <div class="footer">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System

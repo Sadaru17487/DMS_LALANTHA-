@@ -213,21 +213,44 @@
         .filter-box .btn-excel { margin-left: 0; }
     }
 
-        /* ✅ PRINT STYLES */
+    /* ✅ STANDARDIZED PRINT STYLES */
     @media print {
-        body { background: white; }
-        .sidebar, .navbar, .header-box, .filter-box, .btn-excel, .btn-print, .footer {
-            display: none !important;
+        /* Hide everything on the page */
+        body * { visibility: hidden; }
+        
+        /* Show ONLY the printable area */
+        .print-area, .print-area * { visibility: visible; }
+        
+        /* Position the printable area at the top of the page */
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
         }
-        .report-container { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
-        .card { box-shadow: none !important; border: 1px solid #ddd !important; page-break-inside: avoid; margin-bottom: 15px !important; }
-        .summary-card { box-shadow: none !important; border: 1px solid #ddd !important; }
-        table th { background: #eee !important; color: black !important; }
+
+        /* Hide specific elements that shouldn't print */
+        .no-print { display: none !important; }
+
+        /* Ensure background colors print (for badges and table headers) */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Compress table for print to save pages */
+        table { font-size: 11px; }
+        table th, table td { padding: 5px 8px; }
     }
 </style>
 
 <div class="report-container">
-    <div class="header-box">
+    <!-- ✅ Added no-print -->
+    <div class="header-box no-print">
         <div>
             <h1>↩️ Return Report</h1>
             <div class="sub">Track all returned items (Good vs Bad)</div>
@@ -238,7 +261,8 @@
     </div>
 
     <!-- Filter Form -->
-    <form method="GET" class="filter-box">
+    <!-- ✅ Added no-print -->
+    <form method="GET" class="filter-box no-print">
         <div class="filter-group">
             <label>From Date</label>
             <input type="date" name="start_date" value="{{ start_date }}">
@@ -272,12 +296,16 @@
 
         <button type="submit" class="btn-filter">🔍 Get Report</button>
         <a href="/reports/return-report/" class="btn-clear">Clear</a>
-        <button type="button" class="btn-print" onclick="window.print()" style="background: #17a2b8; color: white; padding: 8px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; height: 42px; display: inline-flex; align-items: center; margin-left: 10px;">🖨️ Print</button>
+        
+        <!-- ✅ Updated Print Button -->
+        <button type="button" class="btn-print" onclick="window.print()" style="background: #6f42c1; color: white; padding: 8px 25px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; height: 42px; display: inline-flex; align-items: center;">🖨️ Print</button>
+        
         <a href="?export=xlsx&{{ request.GET.urlencode }}" class="btn-excel">📥 Excel</a>
     </form>
 
     <!-- Summary Cards -->
-    <div class="summary-grid">
+    <!-- ✅ Added no-print -->
+    <div class="summary-grid no-print">
         <div class="summary-card">
             <div class="label">Total Items Returned</div>
             <div class="value red">{{ total_return_qty|floatformat:0 }}</div>
@@ -297,8 +325,9 @@
     </div>
 
     <!-- Return Type Breakdown -->
+    <!-- ✅ Added no-print -->
     {% if reason_breakdown %}
-    <div class="card">
+    <div class="card no-print">
         <h3>📊 Return Breakdown by Reason</h3>
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:15px;">
             {% for reason, data in reason_breakdown.items %}
@@ -313,7 +342,8 @@
     {% endif %}
 
     <!-- Detailed Transactions -->
-    <div class="card">
+    <!-- ✅ Added print-area -->
+    <div class="card print-area">
         <h3>📋 Return Details</h3>
         <div class="table-container">
             <table>
@@ -332,7 +362,7 @@
                         <th>Reason</th>
                     </tr>
                 </thead>
-                                <tbody>
+                <tbody>
                     {% for item in return_items %}
                     <tr>
                         <td>{{ item.date|date:"Y-m-d" }}</td>
@@ -369,7 +399,8 @@
         </div>
     </div>
 
-    <div class="footer">
+    <!-- ✅ Added no-print -->
+    <div class="footer no-print">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System
     </div>
 </div>

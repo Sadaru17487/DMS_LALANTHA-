@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Purchased List - LALANTHA DISTRIBUTORS{% endblock %}
@@ -184,7 +185,7 @@
         </div>
         <div class="item">
             <span class="label">Total Cost:</span>
-            <span class="value total">Rs {{ total_cost_sum|floatformat:2 }}</span>
+            <span class="value total">Rs {{ total_cost_sum|floatformat:2|intcomma }}</span>
         </div>
     </div>
 
@@ -214,7 +215,7 @@
                     <td>{{ purchase.supplier.name }}</td>
                     <td>{{ purchase.purchase_date|date:"Y-m-d" }}</td>
                     <td>{{ purchase.get_total_items|floatformat:0 }} Items</td>
-                    <td><strong>Rs {{ purchase.total|floatformat:2 }}</strong></td>
+                    <td><strong>Rs {{ purchase.total|floatformat:2|intcomma }}</strong></td>
                     <td>
                         <!-- Purchase Status (Received / Pending / Cancelled) -->
                         <span class="badge-status {{ purchase.status|lower }}">

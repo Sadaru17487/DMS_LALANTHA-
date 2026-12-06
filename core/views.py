@@ -56,6 +56,7 @@ import logging
 logger = logging.getLogger(__name__)
 from django.core.exceptions import PermissionDenied
 from functools import wraps
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 
 
@@ -210,6 +211,18 @@ def sales_list(request):
         bill.total_items = bill.items.count()
         
         bill_list.append(bill)
+
+    page_number = request.GET.get('page', 1)
+    paginator = Paginator(bill_list, 45) # Show 45 items per page
+    
+    try:
+        sales_page = paginator.page(page_number)
+    except PageNotAnInteger:
+        # If page is not an integer, deliver first page.
+        sales_page = paginator.page(1)
+    except EmptyPage:
+        # If page is out of range (e.g. 9999), deliver last page of results.
+        sales_page = paginator.page(paginator.num_pages)
     
     context = {
         'bills': bill_list,
@@ -219,6 +232,7 @@ def sales_list(request):
         'end_date': end_date,
         'selected_vehicle': vehicle_id,
         'total_count': len(bill_list),
+        'sales': sales_page,
     }
     
     return render(request, 'core/sales_list.html', context)
@@ -368,6 +382,16 @@ def credit_list(request):
             'total_items': bill.items.count(),
             'collection': collection,
         })
+
+    page_number = request.GET.get('page', 1)
+    paginator = Paginator(bill_list, 45) # Show 45 bills per page
+    
+    try:
+        paginated_bills = paginator.page(page_number)
+    except PageNotAnInteger:
+        paginated_bills = paginator.page(1)
+    except EmptyPage:
+        paginated_bills = paginator.page(paginator.num_pages)
     
     status_choices = CreditCollection.STATUS_CHOICES if hasattr(CreditCollection, 'STATUS_CHOICES') else [
         ('PENDING', 'Pending'),
@@ -380,7 +404,7 @@ def credit_list(request):
     active_shop_filter = bool(shop_filter or shop_code_filter)
     
     context = {
-        'bills': bill_list,
+        'bills': paginated_bills,
         'vehicles': vehicles,
         'reps': reps,
         'banks': banks,
@@ -1553,7 +1577,8 @@ def purchase_list(request):
     suppliers = Supplier.objects.filter(is_active=True)
     
 
-    total_cost_sum = purchases.aggregate(total=Sum('total'))['total'] or 0
+    outstanding_purchases = purchases.filter(paid_amount__lt=F('total'))
+    total_cost_sum = outstanding_purchases.aggregate(total=Sum('total'))['total'] or Decimal('0')
     
     context = {
         'purchases': purchases,
@@ -1567,7 +1592,7 @@ def purchase_list(request):
         'start_date': start_date,
         'end_date': end_date,
         'total_count': purchases.count(),
-        'total_cost_sum': purchases.aggregate(total=Sum('total'))['total'] or Decimal('0'),
+        'total_cost_sum': total_cost_sum,
         'today': date.today(),  # ✅ ADD THIS
     }
     return render(request, 'core/purchase_list.html', context)
@@ -2153,9 +2178,19 @@ def cheque_list(request):
     deposited_amount = cheques.filter(status='DEPOSITED').aggregate(total=Sum('amount'))['total'] or 0
     cleared_amount = cheques.filter(status='CLEARED').aggregate(total=Sum('amount'))['total'] or 0
     bounced_amount = cheques.filter(status='BOUNCED').aggregate(total=Sum('amount'))['total'] or 0
+
+    page_number = request.GET.get('page', 1)
+    paginator = Paginator(cheques, 45) # Show 45 cheques per page
+    
+    try:
+        paginated_cheques = paginator.page(page_number)
+    except PageNotAnInteger:
+        paginated_cheques = paginator.page(1)
+    except EmptyPage:
+        paginated_cheques = paginator.page(paginator.num_pages)
     
     context = {
-        'cheques': cheques,
+        'cheques': paginated_cheques, 
         'banks': banks,
         'search': search,
         'start_date': start_date,
@@ -4973,7 +5008,8 @@ def free_issue_report(request):
     today = date.today()
     start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
     end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
-    search_query = request.GET.get('search', '').strip() # ✅ Capture search input
+    selected_vehicle = request.GET.get('vehicle', '')
+    selected_product = request.GET.get('product', '')
     
     try:
         start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
@@ -4990,11 +5026,12 @@ def free_issue_report(request):
         bill__date__lte=end_date_obj
     ).select_related('product', 'bill', 'bill__vehicle', 'bill__rep')
 
-    # ✅ Apply Search Filter (Product Name)
-    if search_query:
-        foc_items = foc_items.filter(
-            Q(product__name__icontains=search_query)
-        )
+    if selected_vehicle:
+        foc_items = foc_items.filter(bill__vehicle_id=selected_vehicle)
+
+    # ✅ Apply Product Filter
+    if selected_product:
+        foc_items = foc_items.filter(product_id=selected_product)
 
     total_foc_qty = foc_items.aggregate(total=Sum('quantity'))['total'] or Decimal('0')
     total_foc_value = foc_items.aggregate(total=Sum('total'))['total'] or Decimal('0')
@@ -5045,6 +5082,9 @@ def free_issue_report(request):
         total_value=Sum('total')
     ).order_by('-total_value')
 
+    vehicles = Vehicle.objects.all().order_by('vehicle_number')
+    products = Product.objects.all().order_by('name')
+
     context = {
         'start_date': start_date,
         'end_date': end_date,
@@ -5057,7 +5097,11 @@ def free_issue_report(request):
         'unique_products': unique_products,
         'product_agg': product_agg,
         'today': today,
-        'search_query': search_query, # ✅ Pass back to template
+        'selected_vehicle': selected_vehicle, # ✅ Pass back to template
+        'selected_product': selected_product, # ✅ Pass back to template
+        'vehicles': vehicles,                 # ✅ Pass to populate dropdown
+        'products': products,
+        
     }
     return render(request, 'core/free_issue_report.html', context)
 

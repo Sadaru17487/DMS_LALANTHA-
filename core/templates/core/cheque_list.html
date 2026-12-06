@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Cheque List - LALANTHA DISTRIBUTORS{% endblock %}
@@ -57,23 +58,23 @@
         <div class="card">
             <div class="label">Total Cheques</div>
             <div class="value total">{{ total_cheques }}</div>
-            <div style="font-size:13px; color:#666;">Rs {{ total_amount|floatformat:2 }}</div>
+            <div style="font-size:13px; color:#666;">Rs {{ total_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="card">
             <div class="label">Pending</div>
-            <div class="value pending">Rs {{ pending_amount|floatformat:2 }}</div>
+            <div class="value pending">Rs {{ pending_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="card">
             <div class="label">Deposited</div>
-            <div class="value deposited">Rs {{ deposited_amount|floatformat:2 }}</div>
+            <div class="value deposited">Rs {{ deposited_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="card">
             <div class="label">Cleared</div>
-            <div class="value cleared">Rs {{ cleared_amount|floatformat:2 }}</div>
+            <div class="value cleared">Rs {{ cleared_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="card">
             <div class="label">Bounced</div>
-            <div class="value bounced">Rs {{ bounced_amount|floatformat:2 }}</div>
+            <div class="value bounced">Rs {{ bounced_amount|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -145,7 +146,7 @@
                         <strong>{{ cheque.date|date:"Y-m-d" }}</strong>
                         <br><small style="color:#888;">(Cheque: {{ cheque.cheque_date|date:"Y-m-d" }})</small>
                     </td>
-                    <td style="font-weight:600;">Rs {{ cheque.amount|floatformat:2 }}</td>
+                    <td style="font-weight:600;">Rs {{ cheque.amount|floatformat:2|intcomma }}</td>
                     <td>{{ cheque.customer_name }}</td>
                     <td>
                         <a href="/sales-detail/{{ cheque.sales_bill.id }}/" style="color:#007bff; text-decoration:none;">
@@ -184,6 +185,36 @@
         </table>
     </div>
     
+    <!-- Add below your </table> and </div> (table-container) -->
+    {% if cheques.has_other_pages %}
+    <div class="pagination-container">
+        {% if cheques.has_previous %}
+            <a href="?page={{ cheques.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">← PREV</a>
+        {% else %}
+            <span class="disabled">← PREV</span>
+        {% endif %}
+
+        {% for i in cheques.paginator.page_range %}
+            {% if cheques.number == i %}
+                <span class="current-page">{{ i }}</span>
+            {% elif i > cheques.number|add:'-3' and i < cheques.number|add:'3' %}
+                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+            {% elif i == 1 or i == cheques.paginator.num_pages %}
+                <a href="?page={{ i }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">{{ i }}</a>
+            {% elif i == cheques.number|add:'-4' or i == cheques.number|add:'4' %}
+                <span class="ellipsis">...</span>
+            {% endif %}
+        {% endfor %}
+
+        {% if cheques.has_next %}
+            <a href="?page={{ cheques.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">NEXT →</a>
+        {% else %}
+            <span class="disabled">NEXT →</span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+
     <div class="footer">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System
     </div>

@@ -18,33 +18,92 @@
     .badge-type { padding: 3px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; }
     .badge-type.sales { background: #cce5ff; color: #004085; }
     .badge-type.purchase { background: #ffe5cc; color: #7a3a00; }
+    
+    .table-container { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table th { background: #f8f9fc; padding: 10px 12px; text-align: left; font-weight: 600; color: #555; border-bottom: 2px solid #e0e4eb; }
+    table td { padding: 10px 12px; border-bottom: 1px solid #edf1f7; color: #333; }
+    table td:last-child, table th:last-child { text-align: right; }
+
+    /* ✅ NEW PRINT STYLES */
+    @media print {
+        /* Hide everything on the page */
+        body * { visibility: hidden; }
+        
+        /* Show ONLY the printable area */
+        .print-area, .print-area * { visibility: visible; }
+        
+        /* Position the printable area at the top of the page */
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: transparent !important;
+        }
+
+        /* Hide specific elements that shouldn't print */
+        .no-print { display: none !important; }
+
+        /* Ensure background colors print */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Compress table for print to save pages */
+        table { font-size: 11px; }
+        table th, table td { padding: 5px 8px; }
+        
+        /* Hide Actions column on print */
+        th:last-child, td:last-child {
+            display: none !important;
+        }
+    }
 </style>
 
 <div class="container">
-    <div class="page-title">
+    <!-- ✅ Added no-print -->
+    <div class="page-title no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <div>
             <h2>🧾 VAT Bills Report</h2>
             <span class="subtitle">Sales + Purchase VAT bills</span>
         </div>
     </div>
     
-    <form method="GET" class="filter-bar">
-        <div class="filter-group"><label>From</label><input type="date" name="start_date" value="{{ start_date }}"></div>
-        <div class="filter-group"><label>To</label><input type="date" name="end_date" value="{{ end_date }}"></div>
-        <div class="filter-group">
-            <label>Bill Type</label>
-            <select name="bill_type">
+    <!-- ✅ Added no-print -->
+    <form method="GET" class="filter-bar no-print" style="display:flex; flex-wrap:wrap; gap:15px; align-items:end; background:white; padding:20px; border-radius:12px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+        <div class="filter-group" style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:600; color:#555; text-transform:uppercase;">From</label>
+            <input type="date" name="start_date" value="{{ start_date }}" style="padding:8px 12px; border:2px solid #e0e4eb; border-radius:8px;">
+        </div>
+        <div class="filter-group" style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:600; color:#555; text-transform:uppercase;">To</label>
+            <input type="date" name="end_date" value="{{ end_date }}" style="padding:8px 12px; border:2px solid #e0e4eb; border-radius:8px;">
+        </div>
+        <div class="filter-group" style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:600; color:#555; text-transform:uppercase;">Bill Type</label>
+            <select name="bill_type" style="padding:8px 12px; border:2px solid #e0e4eb; border-radius:8px;">
                 <option value="ALL" {% if bill_type == 'ALL' %}selected{% endif %}>🧾 All VAT Bills</option>
                 <option value="SALES" {% if bill_type == 'SALES' %}selected{% endif %}>🟦 Sales VAT Only</option>
                 <option value="PURCHASE" {% if bill_type == 'PURCHASE' %}selected{% endif %}>🟧 Purchase VAT Only</option>
             </select>
         </div>
-        <button type="submit" class="btn-filter">🔍 Get Report</button>
-        <a href="/reports/vat-bills/" class="btn-clear">Clear</a>
-        <a href="?export=xlsx&{{ request.GET.urlencode }}" class="btn-excel" style="background:#28a745; color:white; padding:8px 20px; border-radius:8px; text-decoration:none; margin-left:auto; font-weight:600;">📥 Excel</a>
+        <button type="submit" class="btn-filter" style="background:#007bff; color:white; padding:8px 25px; border:none; border-radius:8px; font-weight:600; cursor:pointer; height:42px;">🔍 Get Report</button>
+        <a href="/reports/vat-bills/" class="btn-clear" style="background:#6c757d; color:white; padding:8px 20px; border:none; border-radius:8px; font-weight:600; text-decoration:none; height:42px; display:inline-flex; align-items:center;">Clear</a>
+        
+        <!-- ✅ NEW Print Button -->
+        <button type="button" onclick="window.print()" class="btn-filter" style="background:#6f42c1; color:white; padding:8px 25px; border:none; border-radius:8px; font-weight:600; cursor:pointer; height:42px;">🖨️ Print</button>
+
+        <a href="?export=xlsx&{{ request.GET.urlencode }}" class="btn-excel" style="background:#28a745; color:white; padding:8px 20px; border-radius:8px; text-decoration:none; margin-left:auto; font-weight:600; height:42px; display:inline-flex; align-items:center;">📥 Excel</a>
     </form>
     
-    <div class="summary-grid">
+    <!-- ✅ Added no-print -->
+    <div class="summary-grid no-print">
         <div class="summary-card blue">
             <div class="label">Sales VAT Bills</div>
             <div class="value" style="color:#007bff;">{{ sales_count }}</div>
@@ -65,7 +124,8 @@
         </div>
     </div>
     
-    <div class="table-container">
+    <!-- ✅ Added print-area -->
+    <div class="table-container print-area">
         <table>
             <thead>
                 <tr>
