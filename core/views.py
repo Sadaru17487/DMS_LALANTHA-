@@ -4973,7 +4973,8 @@ def free_issue_report(request):
     today = date.today()
     start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
     end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
-
+    search_query = request.GET.get('search', '').strip() # ✅ Capture search input
+    
     try:
         start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
         end_date_obj = datetime.strptime(end_date, '%Y-%m-%d').date()
@@ -4988,6 +4989,12 @@ def free_issue_report(request):
         bill__date__gte=start_date_obj,
         bill__date__lte=end_date_obj
     ).select_related('product', 'bill', 'bill__vehicle', 'bill__rep')
+
+    # ✅ Apply Search Filter (Product Name)
+    if search_query:
+        foc_items = foc_items.filter(
+            Q(product__name__icontains=search_query)
+        )
 
     total_foc_qty = foc_items.aggregate(total=Sum('quantity'))['total'] or Decimal('0')
     total_foc_value = foc_items.aggregate(total=Sum('total'))['total'] or Decimal('0')
@@ -5050,6 +5057,7 @@ def free_issue_report(request):
         'unique_products': unique_products,
         'product_agg': product_agg,
         'today': today,
+        'search_query': search_query, # ✅ Pass back to template
     }
     return render(request, 'core/free_issue_report.html', context)
 

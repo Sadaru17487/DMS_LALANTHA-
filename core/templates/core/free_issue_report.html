@@ -184,10 +184,46 @@
         .filter-box .filter-group input { min-width: 100%; }
         .filter-box .btn-excel { margin-left: 0; }
     }
+
+    /* ✅ NEW PRINT STYLES */
+    @media print {
+        /* Hide everything on the page */
+        body * { visibility: hidden; }
+        
+        /* Show ONLY the printable area */
+        .print-area, .print-area * { visibility: visible; }
+        
+        /* Position the printable area at the top of the page */
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        /* Hide specific elements that shouldn't print */
+        .no-print { display: none !important; }
+
+        /* Ensure background colors print */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Compress table for print */
+        table { font-size: 12px; }
+        table th, table td { padding: 6px 8px; }
+    }
 </style>
 
 <div class="report-container">
-    <div class="header-box">
+    
+    <!-- ✅ Added no-print class -->
+    <div class="header-box no-print">
         <div>
             <h1>🎁 Free Issue Report</h1>
             <div class="sub">All FOC items given away</div>
@@ -197,7 +233,8 @@
         </div>
     </div>
 
-    <form method="GET" class="filter-box">
+    <!-- ✅ Added no-print class -->
+    <form method="GET" class="filter-box no-print">
         <div class="filter-group">
             <label>From Date</label>
             <input type="date" name="start_date" value="{{ start_date }}">
@@ -206,12 +243,22 @@
             <label>To Date</label>
             <input type="date" name="end_date" value="{{ end_date }}">
         </div>
+        <!-- ✅ NEW Search Box -->
+        <div class="filter-group">
+            <label>Search Product</label>
+            <input type="text" name="search" value="{{ search_query }}" placeholder="Product name...">
+        </div>
         <button type="submit" class="btn-filter">🔍 Get Report</button>
         <a href="/reports/free-issue/" class="btn-clear">Clear</a>
-        <a href="?export=xlsx&start_date={{ start_date }}&end_date={{ end_date }}" class="btn-excel">📥 Excel</a>
+        
+        <!-- ✅ NEW Print Button -->
+        <button type="button" onclick="window.print()" class="btn-filter" style="background:#6f42c1;">🖨️ Print</button>
+        
+        <a href="?export=xlsx&start_date={{ start_date }}&end_date={{ end_date }}&search={{ search_query }}" class="btn-excel">📥 Excel</a>
     </form>
 
-    <div class="summary-grid">
+    <!-- ✅ Added no-print class -->
+    <div class="summary-grid no-print">
         <div class="summary-card">
             <div class="label">Total FOC Items</div>
             <div class="value orange">{{ total_foc_qty|floatformat:0 }}</div>
@@ -231,7 +278,8 @@
     </div>
 
     <!-- Product-wise Summary -->
-    <div class="card">
+    <!-- ✅ Added print-area class -->
+    <div class="card print-area">
         <h3>📦 FOC by Product</h3>
         <div class="table-container">
             <table>
@@ -260,7 +308,8 @@
     </div>
 
     <!-- Detailed Transactions -->
-    <div class="card">
+    <!-- ✅ Added no-print class -->
+    <div class="card no-print">
         <h3>📋 FOC Transaction Details</h3>
         <div class="table-container">
             <table>
@@ -298,7 +347,8 @@
         </div>
     </div>
 
-    <div class="footer">
+    <!-- ✅ Added no-print class -->
+    <div class="footer no-print">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System
     </div>
 </div>

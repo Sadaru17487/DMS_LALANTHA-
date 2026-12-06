@@ -179,11 +179,46 @@
         .filter-box .filter-group input { min-width: 100%; }
         .filter-box .btn-excel { margin-left: 0; }
     }
+
+    /* ✅ NEW PRINT STYLES */
+    @media print {
+        /* Hide everything on the page */
+        body * { visibility: hidden; }
+        
+        /* Show ONLY the printable area */
+        .print-area, .print-area * { visibility: visible; }
+        
+        /* Position the printable area at the top of the page */
+        .print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        /* Hide specific elements that shouldn't print */
+        .no-print { display: none !important; }
+
+        /* Ensure background colors print (for table headers) */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* Compress table for print to save pages */
+        table { font-size: 11px; }
+        table th, table td { padding: 4px 6px; }
+    }
 </style>
 
 <div class="report-container">
     <!-- Header -->
-    <div class="header-box">
+    <!-- ✅ Added no-print class -->
+    <div class="header-box no-print">
         <div>
             <h1>💰 Discount Report</h1>
             <div class="sub">Track all bill-level discounts given</div>
@@ -194,7 +229,8 @@
     </div>
 
     <!-- Filter Form -->
-    <form method="GET" class="filter-box">
+    <!-- ✅ Added no-print class -->
+    <form method="GET" class="filter-box no-print">
         <div class="filter-group">
             <label>From Date</label>
             <input type="date" name="start_date" value="{{ start_date }}">
@@ -216,7 +252,6 @@
             </select>
         </div>
 
-        <!-- ✅ NEW: Vehicle Filter -->
         <div class="filter-group">
             <label>Vehicle</label>
             <select name="vehicle">
@@ -231,11 +266,16 @@
 
         <button type="submit" class="btn-filter">🔍 Get Report</button>
         <a href="/reports/discount-report/" class="btn-clear">Clear</a>
+        
+        <!-- ✅ NEW Print Button -->
+        <button type="button" onclick="window.print()" class="btn-filter" style="background:#6f42c1;">🖨️ Print</button>
+        
         <a href="?export=xlsx&start_date={{ start_date }}&end_date={{ end_date }}&category={{ selected_category }}&vehicle={{ selected_vehicle }}" class="btn-excel">📥 Excel</a>
     </form>
 
     <!-- Summary Cards -->
-    <div class="summary-grid">
+    <!-- ✅ Added no-print class -->
+    <div class="summary-grid no-print">
         <div class="summary-card">
             <div class="label">Total Discount Given</div>
             <div class="value red">Rs {{ total_discount_amount|floatformat:2|intcomma }}</div>
@@ -255,7 +295,8 @@
     </div>
 
     <!-- Discount Type Breakdown -->
-    <div class="card">
+    <!-- ✅ Added no-print class -->
+    <div class="card no-print">
         <h3>📊 Discount Type Breakdown</h3>
         <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:15px;">
             <div style="background:#f8f9fc; padding:15px; border-radius:8px; text-align:center;">
@@ -272,8 +313,8 @@
     </div>
 
     <!-- Detailed Transactions -->
-    <!-- Detailed Transactions -->
-    <div class="card">
+    <!-- ✅ Added print-area class -->
+    <div class="card print-area">
         <h3>📋 Discount Transaction Details</h3>
         <div class="table-container">
             <table>
@@ -330,7 +371,8 @@
         </div>
     </div>
 
-    <div class="footer">
+    <!-- ✅ Added no-print class -->
+    <div class="footer no-print">
         &copy; {% now "Y" %} LALANTHA DISTRIBUTORS - Distribution Management System
     </div>
 </div>
