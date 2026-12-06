@@ -216,23 +216,21 @@ def sales_list(request):
     paginator = Paginator(bill_list, 45) # Show 45 items per page
     
     try:
-        sales_page = paginator.page(page_number)
+        paginated_bills = paginator.page(page_number)
     except PageNotAnInteger:
-        # If page is not an integer, deliver first page.
-        sales_page = paginator.page(1)
+        paginated_bills = paginator.page(1)
     except EmptyPage:
-        # If page is out of range (e.g. 9999), deliver last page of results.
-        sales_page = paginator.page(paginator.num_pages)
-    
+        paginated_bills = paginator.page(paginator.num_pages)
+
     context = {
-        'bills': bill_list,
+        'bills': paginated_bills,
         'vehicles': vehicles,
         'search': search,
         'start_date': start_date,
         'end_date': end_date,
         'selected_vehicle': vehicle_id,
         'total_count': len(bill_list),
-        'sales': sales_page,
+        
     }
     
     return render(request, 'core/sales_list.html', context)
