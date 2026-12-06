@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Inventory by Location - LALANTHA DISTRIBUTORS{% endblock %}
@@ -230,17 +231,17 @@
         <div class="summary-card">
             <div class="label">Warehouse Stock</div>
             <div class="value blue">{{ total_warehouse_qty|floatformat:0 }}</div>
-            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_warehouse_value|floatformat:2 }}</div>
+            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_warehouse_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Vehicle Stock</div>
             <div class="value green">{{ total_vehicle_qty|floatformat:0 }}</div>
-            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_vehicle_value|floatformat:2 }}</div>
+            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_vehicle_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #6f42c1;">
             <div class="label">Total Stock</div>
             <div class="value purple">{{ total_stock_qty|floatformat:0 }}</div>
-            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_stock_value|floatformat:2 }}</div>
+            <div class="sub-value" style="font-size:14px; color:#666;">Rs {{ total_stock_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #fd7e14;">
             <div class="label">Products Count</div>
@@ -274,7 +275,7 @@
                         <td style="text-align:right;">{{ item.vehicle_qty|floatformat:0 }}</td>
                         <td style="text-align:right; font-weight:600;">{{ item.total_qty|floatformat:0 }}</td>
                         <td style="text-align:right; font-weight:600; color:#6f42c1;">
-                            Rs {{ item.total_value|floatformat:2 }}
+                            Rs {{ item.total_value|floatformat:2|intcomma }}
                         </td>
                     </tr>
                     {% empty %}
@@ -287,7 +288,7 @@
                         <td style="text-align:right;">{{ total_warehouse_qty|floatformat:0 }}</td>
                         <td style="text-align:right;">{{ total_vehicle_qty|floatformat:0 }}</td>
                         <td style="text-align:right;">{{ total_stock_qty|floatformat:0 }}</td>
-                        <td style="text-align:right; color:#6f42c1;">Rs {{ total_stock_value|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#6f42c1;">Rs {{ total_stock_value|floatformat:2|intcomma }}</td>
                     </tr>
                 </tfoot>
             </table>

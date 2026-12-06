@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Sales Credit Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -245,15 +246,15 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Total Credit Sales</div>
-            <div class="value blue">Rs {{ total_credit_sales|floatformat:2 }}</div>
+            <div class="value blue">Rs {{ total_credit_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Total Paid</div>
-            <div class="value green">Rs {{ total_paid|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_paid|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #dc3545;">
             <div class="label">Total Outstanding</div>
-            <div class="value red">Rs {{ total_outstanding|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_outstanding|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #fd7e14;">
             <div class="label">Total Bills</div>
@@ -323,9 +324,9 @@
                             </td>
                             <td>{{ item.bill.shop_name|default:"-" }}</td>
                             <td>{{ item.bill.vehicle.vehicle_number|default:"-" }}</td>
-                            <td style="text-align:right; font-weight:600;">Rs {{ item.bill.net_total|floatformat:2 }}</td>
-                            <td style="text-align:right; color:#28a745;">Rs {{ item.paid|floatformat:2 }}</td>
-                            <td style="text-align:right; color:#dc3545;">Rs {{ item.outstanding|floatformat:2 }}</td>
+                            <td style="text-align:right; font-weight:600;">Rs {{ item.bill.net_total|floatformat:2|intcomma }}</td>
+                            <td style="text-align:right; color:#28a745;">Rs {{ item.paid|floatformat:2|intcomma }}</td>
+                            <td style="text-align:right; color:#dc3545;">Rs {{ item.outstanding|floatformat:2|intcomma }}</td>
                             <td>
                                 <span class="badge-status {{ item.collection_status|lower }}">
                                     {{ item.collection_status }}
@@ -345,9 +346,9 @@
                                 </a>
                             </td>
                             <td style="text-align:right;">{{ item.total_bills }}</td>
-                            <td style="text-align:right; font-weight:600;">Rs {{ item.total_sales|floatformat:2 }}</td>
-                            <td style="text-align:right; color:#28a745;">Rs {{ item.total_paid|floatformat:2 }}</td>
-                            <td style="text-align:right; color:#dc3545;">Rs {{ item.total_outstanding|floatformat:2 }}</td>
+                            <td style="text-align:right; font-weight:600;">Rs {{ item.total_sales|floatformat:2|intcomma }}</td>
+                            <td style="text-align:right; color:#28a745;">Rs {{ item.total_paid|floatformat:2|intcomma }}</td>
+                            <td style="text-align:right; color:#dc3545;">Rs {{ item.total_outstanding|floatformat:2|intcomma }}</td>
                             <td style="text-align:right;">{{ item.rate|floatformat:1 }}%</td>
                             <td>
                                 <a href="?start_date={{ start_date }}&end_date={{ end_date }}&vehicle={{ item.vehicle.id }}" class="btn btn-sm btn-primary" style="padding:4px 12px; background:#007bff; color:white; border-radius:4px; text-decoration:none;">View Bills</a>

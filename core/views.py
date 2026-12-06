@@ -8675,6 +8675,7 @@ def pay_multiple_bills(request):
                         cheque_no=cheque_no,
                         bank=bank,
                         cheque_date=cd,
+                        date=pay_date,
                         amount=apply_amount,
                         sales_bill=bill,
                         customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],

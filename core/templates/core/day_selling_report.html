@@ -1,5 +1,7 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
+
 
 {% block title %}Day Selling Report - LALANTHA DISTRIBUTORS{% endblock %}
 
@@ -266,23 +268,23 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Complete Sales</div>
-            <div class="value green">Rs: {{ complete_sales|floatformat:2 }}</div>
+            <div class="value green">Rs: {{ complete_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Credit Sales</div>
-            <div class="value orange">Rs: {{ credit_sales|floatformat:2 }}</div>
+            <div class="value orange">Rs: {{ credit_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Credit Payments</div>
-            <div class="value blue">Rs: {{ credit_payments|floatformat:2 }}</div>
+            <div class="value blue">Rs: {{ credit_payments|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Returns</div>
-            <div class="value red">Rs: {{ returns_total|floatformat:2 }}</div>
+            <div class="value red">Rs: {{ returns_total|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Expenses</div>
-            <div class="value red">Rs: {{ expense_total|floatformat:2 }}</div>
+            <div class="value red">Rs: {{ expense_total|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -307,7 +309,7 @@
                         <td><strong>{{ bill.invoice_no }}</strong></td>
                         <td>{{ bill.shop_name|default:"-" }}</td>
                         <td>{{ bill.vehicle.vehicle_number|default:"-" }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ bill.net_total|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ bill.net_total|floatformat:2|intcomma }}</td>
                         <td>{{ bill.date|date:"Y-m-d" }}</td>
                         <td style="text-align:center;">
                             <span style="color:{{ bill.display_status_color }}; font-weight:600;">

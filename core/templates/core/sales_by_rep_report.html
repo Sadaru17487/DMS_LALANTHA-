@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Sales by Rep - LALANTHA DISTRIBUTORS{% endblock %}
@@ -253,11 +254,11 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Total Sales</div>
-            <div class="value green">Rs {{ total_sales|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_sales|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Total FOC Value</div>
-            <div class="value orange">Rs {{ total_foc|floatformat:2 }}</div>
+            <div class="value orange">Rs {{ total_foc|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Total Bills</div>
@@ -272,8 +273,8 @@
             <span class="rep-name">👤 {{ rep.rep.name|default:"Unassigned" }}</span>
             <div class="rep-totals">
                 <strong>{{ rep.bill_count }}</strong> Bills &nbsp;|&nbsp;
-                <strong>Sales: Rs {{ rep.total_sales|floatformat:2 }}</strong> &nbsp;|&nbsp;
-                FOC: Rs {{ rep.total_foc|floatformat:2 }}
+                <strong>Sales: Rs {{ rep.total_sales|floatformat:2|intcomma }}</strong> &nbsp;|&nbsp;
+                FOC: Rs {{ rep.total_foc|floatformat:2|intcomma }}
             </div>
         </div>
         {% if rep.bills %}
@@ -296,8 +297,8 @@
                             <td><a href="/sales-detail/{{ bill.id }}/" style="color:#007bff; text-decoration:none;">{{ bill.invoice_no }}</a></td>
                             <td>{{ bill.shop_name|default:"-" }}</td>
                             <td>{{ bill.vehicle.vehicle_number|default:"-" }}</td>
-                            <td style="text-align:right; font-weight:600;">Rs {{ bill.net_total|floatformat:2 }}</td>
-                            <td style="text-align:right; color:#fd7e14;">Rs {{ bill.foc_value|floatformat:2 }}</td>
+                            <td style="text-align:right; font-weight:600;">Rs {{ bill.net_total|floatformat:2|intcomma }}</td>
+                            <td style="text-align:right; color:#fd7e14;">Rs {{ bill.foc_value|floatformat:2|intcomma }}</td>
                             <td>{{ bill.date|date:"Y-m-d" }}</td>
                         </tr>
                         {% endfor %}

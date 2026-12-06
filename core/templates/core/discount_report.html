@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Discount Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -237,19 +238,19 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Total Discount Given</div>
-            <div class="value red">Rs {{ total_discount_amount|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_discount_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Bills with Discount</div>
-            <div class="value blue">{{ total_bills }}</div>
+            <div class="value blue">{{ total_bills|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Original Total Value</div>
-            <div class="value green">Rs {{ total_original_value|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_original_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Net After Discount</div>
-            <div class="value blue">Rs {{ total_value_after_discount|floatformat:2 }}</div>
+            <div class="value blue">Rs {{ total_value_after_discount|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -260,12 +261,12 @@
             <div style="background:#f8f9fc; padding:15px; border-radius:8px; text-align:center;">
                 <span style="font-size:14px; color:#888;">Percentage Discounts</span>
                 <div style="font-size:24px; font-weight:700; color:#fd7e14;">{{ percent_count }}</div>
-                <div style="font-size:16px; color:#dc3545;">Rs {{ percent_total|floatformat:2 }}</div>
+                <div style="font-size:16px; color:#dc3545;">Rs {{ percent_total|floatformat:2|intcomma }}</div>
             </div>
             <div style="background:#f8f9fc; padding:15px; border-radius:8px; text-align:center;">
                 <span style="font-size:14px; color:#888;">Fixed Amount Discounts</span>
                 <div style="font-size:24px; font-weight:700; color:#007bff;">{{ fixed_count }}</div>
-                <div style="font-size:16px; color:#dc3545;">Rs {{ fixed_total|floatformat:2 }}</div>
+                <div style="font-size:16px; color:#dc3545;">Rs {{ fixed_total|floatformat:2|intcomma }}</div>
             </div>
         </div>
     </div>
@@ -300,9 +301,9 @@
                         <td>
                             {% if d.bill.bill_discount_amount > 0 %}
                                 {% if d.bill.bill_discount_type == 'PERCENTAGE' %}
-                                    {{ d.bill.bill_discount_value }}% (Rs {{ d.bill_discount|floatformat:2 }})
+                                    {{ d.bill.bill_discount_value }}% (Rs {{ d.bill_discount|floatformat:2|intcomma }})
                                 {% else %}
-                                    Rs {{ d.bill.bill_discount_value|floatformat:2 }}
+                                    Rs {{ d.bill.bill_discount_value|floatformat:2|intcomma }}
                                 {% endif %}
                             {% else %}
                                 -
@@ -312,14 +313,14 @@
                         <!-- Item Discount Column -->
                         <td>
                             {% if d.item_discount > 0 %}
-                                Rs {{ d.item_discount|floatformat:2 }}
+                                Rs {{ d.item_discount|floatformat:2|intcomma }}
                             {% else %}
                                 -
                             {% endif %}
                         </td>
                         
-                        <td style="text-align:right; font-weight:600; color:#dc3545;">Rs {{ d.total_discount|floatformat:2 }}</td>
-                        <td style="text-align:right; font-weight:600; color:#28a745;">Rs {{ d.bill.net_total|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600; color:#dc3545;">Rs {{ d.total_discount|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; font-weight:600; color:#28a745;">Rs {{ d.bill.net_total|floatformat:2|intcomma }}</td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="8" style="text-align:center;color:#999;padding:20px;">No discounts found in this period.</td></tr>

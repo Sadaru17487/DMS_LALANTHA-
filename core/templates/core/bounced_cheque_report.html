@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Bounced Cheque Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -95,11 +96,11 @@
         </div>
         <div class="summary-card" style="border-top-color: #dc3545;">
             <div class="label">Total Amount</div>
-            <div class="value red">Rs {{ total_amount|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #fd7e14;">
             <div class="label">Bank Charges</div>
-            <div class="value orange">Rs {{ total_bank_charges|floatformat:2 }}</div>
+            <div class="value orange">Rs {{ total_bank_charges|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -125,10 +126,10 @@
                         <td><strong>{{ cheque.cheque_no }}</strong></td>
                         <td>{{ cheque.customer_name }}</td>
                         <td>{{ cheque.bank.name }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ cheque.amount|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ cheque.amount|floatformat:2|intcomma }}</td>
                         <td>{{ cheque.bounced_at|date:"Y-m-d H:i" }}</td>
                         <td><span class="badge-bounced">{{ cheque.bounce_reason|default:"Other" }}</span></td>
-                        <td style="text-align:right; color:#fd7e14;">Rs {{ cheque.bank_charge_amount|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#fd7e14;">Rs {{ cheque.bank_charge_amount|floatformat:2|intcomma }}</td>
                         <td>{{ cheque.bounced_by.username|default:"-" }}</td>
                     </tr>
                     {% empty %}

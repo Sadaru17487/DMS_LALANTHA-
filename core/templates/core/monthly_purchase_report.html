@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Monthly Purchase Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -242,11 +243,11 @@
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Total Cost</div>
-            <div class="value green">Rs {{ total_cost_all|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_cost_all|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #fd7e14;">
             <div class="label">Total FOC Value</div>
-            <div class="value orange">Rs {{ total_foc_value_all|floatformat:2 }}</div>
+            <div class="value orange">Rs {{ total_foc_value_all|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -272,11 +273,11 @@
                         <td><strong>{{ year }}-{{ data.month|stringformat:"02d" }}</strong></td>
                         <td style="text-align:right;">{{ data.invoices }}</td>
                         <td style="text-align:right;">{{ data.total_qty|floatformat:0 }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ data.total_cost|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ data.total_cost|floatformat:2|intcomma }}</td>
                         <td style="text-align:right;">{{ data.foc_qty|floatformat:0 }}</td>
-                        <td style="text-align:right; color:#fd7e14;">Rs {{ data.foc_value|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#fd7e14;">Rs {{ data.foc_value|floatformat:2|intcomma }}</td>
                         <td style="text-align:right;">{{ data.suppliers }}</td>
-                        <td style="text-align:right;">Rs {{ data.avg_cost|floatformat:2 }}</td>
+                        <td style="text-align:right;">Rs {{ data.avg_cost|floatformat:2|intcomma }}</td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="8" style="text-align:center;color:#999;padding:20px;">No data found.</td></tr>
@@ -287,9 +288,9 @@
                         <td><strong>TOTAL</strong></td>
                         <td style="text-align:right;">{{ total_invoices }}</td>
                         <td style="text-align:right;"></td>
-                        <td style="text-align:right; color:#28a745;">Rs {{ total_cost_all|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#28a745;">Rs {{ total_cost_all|floatformat:2|intcomma }}</td>
                         <td style="text-align:right;"></td>
-                        <td style="text-align:right; color:#fd7e14;">Rs {{ total_foc_value_all|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#fd7e14;">Rs {{ total_foc_value_all|floatformat:2|intcomma }}</td>
                         <td style="text-align:right;"></td>
                         <td style="text-align:right;"></td>
                     </tr>

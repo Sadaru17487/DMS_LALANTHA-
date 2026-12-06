@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Expense by Vehicle & Category - LALANTHA DISTRIBUTORS{% endblock %}
@@ -245,7 +246,7 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Total Expenses</div>
-            <div class="value red">Rs {{ grand_total|floatformat:2 }}</div>
+            <div class="value red">Rs {{ grand_total|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card">
             <div class="label">Vehicles with Expenses</div>
@@ -266,7 +267,7 @@
             <div class="label">Average per Vehicle</div>
             <div class="value green">
                 {% if total_vehicles > 0 %}
-                    Rs {{ grand_total|divisibleby:total_vehicles|floatformat:2 }}
+                    Rs {{ grand_total|divisibleby:total_vehicles|floatformat:2|intcomma }}
                 {% else %}
                     Rs 0.00
                 {% endif %}
@@ -297,14 +298,14 @@
                         {% for cat in category_keys %}
                             <td style="text-align:right;">
                                 {% if row.categories|get_item:cat > 0 %}
-                                    Rs {{ row.categories|get_item:cat|floatformat:2 }}
+                                    Rs {{ row.categories|get_item:cat|floatformat:2|intcomma }}
                                 {% else %}
                                     -
                                 {% endif %}
                             </td>
                         {% endfor %}
                         <td style="text-align:right; font-weight:700; color:#dc3545;">
-                            Rs {{ row.total|floatformat:2 }}
+                            Rs {{ row.total|floatformat:2|intcomma }}
                         </td>
                     </tr>
                     {% empty %}
@@ -317,13 +318,13 @@
                         {% for cat in category_keys %}
                             <td style="text-align:right; color:#dc3545;">
                                 {% if category_totals|get_item:cat > 0 %}
-                                    Rs {{ category_totals|get_item:cat|floatformat:2 }}
+                                    Rs {{ category_totals|get_item:cat|floatformat:2|intcomma }}
                                 {% else %}
                                     -
                                 {% endif %}
                             </td>
                         {% endfor %}
-                        <td style="text-align:right; color:#dc3545;"><strong>Rs {{ grand_total|floatformat:2 }}</strong></td>
+                        <td style="text-align:right; color:#dc3545;"><strong>Rs {{ grand_total|floatformat:2|intcomma }}</strong></td>
                     </tr>
                 </tfoot>
             </table>

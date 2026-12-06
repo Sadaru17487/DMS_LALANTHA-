@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Expense by Vehicle Summary - LALANTHA DISTRIBUTORS{% endblock %}
@@ -226,7 +227,7 @@
     <div class="summary-grid">
         <div class="summary-card">
             <div class="label">Total Expenses</div>
-            <div class="value red">Rs {{ total_expenses|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_expenses|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #007bff;">
             <div class="label">Vehicles</div>
@@ -236,7 +237,7 @@
             <div class="label">Avg per Vehicle</div>
             <div class="value green">
                 {% if total_vehicles > 0 %}
-                    Rs {{ total_expenses|divisibleby:total_vehicles|floatformat:2 }}
+                    Rs {{ total_expenses|divisibleby:total_vehicles|floatformat:2|intcomma }}
                 {% else %}
                     Rs 0.00
                 {% endif %}
@@ -272,14 +273,14 @@
                         {% for val in row.cat_values %}
                             <td style="text-align:right;">
                                 {% if val > 0 %}
-                                    Rs {{ val|floatformat:2 }}
+                                    Rs {{ val|floatformat:2|intcomma }}
                                 {% else %}
                                     -
                                 {% endif %}
                             </td>
                         {% endfor %}
                         <td style="text-align:right; font-weight:700; color:#dc3545;">
-                            Rs {{ row.total|floatformat:2 }}
+                            Rs {{ row.total|floatformat:2|intcomma }}
                         </td>
                     </tr>
                     {% empty %}
@@ -292,14 +293,14 @@
                         {% for val in category_totals_values %}
                             <td style="text-align:right; color:#dc3545;">
                                 {% if val > 0 %}
-                                    Rs {{ val|floatformat:2 }}
+                                    Rs {{ val|floatformat:2|intcomma }}
                                 {% else %}
                                     -
                                 {% endif %}
                             </td>
                         {% endfor %}
                         <td style="text-align:right; color:#dc3545;">
-                            <strong>Rs {{ total_expenses|floatformat:2 }}</strong>
+                            <strong>Rs {{ total_expenses|floatformat:2|intcomma }}</strong>
                         </td>
                     </tr>
                 </tfoot>

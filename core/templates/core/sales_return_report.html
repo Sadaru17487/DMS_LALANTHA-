@@ -1,4 +1,8 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
+{% load static %}
+
+{% block title %}Sales Return Report - LALANTHA DISTRIBUTORS{% endblock %}
 {% load static %}
 
 {% block title %}Sales Return Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -124,19 +128,19 @@
         </div>
         <div class="summary-card red">
             <div class="label">Return Value</div>
-            <div class="value">Rs {{ total_return_value|floatformat:2 }}</div>
+            <div class="value">Rs {{ total_return_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card green">
             <div class="label">Exchange Value</div>
-            <div class="value">Rs {{ total_exchange_value|floatformat:2 }}</div>
+            <div class="value">Rs {{ total_exchange_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card purple">
             <div class="label">Net Credit</div>
-            <div class="value">Rs {{ total_net_credit|floatformat:2 }}</div>
+            <div class="value">Rs {{ total_net_credit|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card orange">
             <div class="label">Cash Refunded</div>
-            <div class="value">Rs {{ total_cash_refunded|floatformat:2 }}</div>
+            <div class="value">Rs {{ total_cash_refunded|floatformat:2|intcomma }}</div>
         </div>
     </div>
     
@@ -186,9 +190,9 @@
                             {% endif %}
                         </td>
                         <td>{{ r.return_reason|default:"-" }}</td>
-                        <td style="text-align:right; color:#dc3545;">Rs {{ r.return_value|floatformat:2 }}</td>
-                        <td style="text-align:right; color:#28a745;">Rs {{ r.exchange_value|floatformat:2 }}</td>
-                        <td style="text-align:right; color:#6f42c1; font-weight:600;">Rs {{ r.net_credit|floatformat:2 }}</td>
+                        <td style="text-align:right; color:#dc3545;">Rs {{ r.return_value|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; color:#28a745;">Rs {{ r.exchange_value|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; color:#6f42c1; font-weight:600;">Rs {{ r.net_credit|floatformat:2|intcomma }}</td>
                         <td>{{ r.get_settlement_type_display }}</td>
                     </tr>
                     {% empty %}

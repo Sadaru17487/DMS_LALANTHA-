@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Cheque Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -288,22 +289,22 @@
         <div class="summary-card pending">
             <div class="label">Pending</div>
             <div class="value pending">{{ pending_count }}</div>
-            <div class="sub-value">Rs {{ pending_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ pending_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card deposited">
             <div class="label">Deposited</div>
             <div class="value deposited">{{ deposited_count }}</div>
-            <div class="sub-value">Rs {{ deposited_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ deposited_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card cleared">
             <div class="label">Cleared</div>
             <div class="value cleared">{{ cleared_count }}</div>
-            <div class="sub-value">Rs {{ cleared_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ cleared_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card bounced">
             <div class="label">Bounced</div>
             <div class="value bounced">{{ bounced_count }}</div>
-            <div class="sub-value">Rs {{ bounced_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ bounced_amount|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -311,12 +312,12 @@
         <div class="summary-card" style="border-top-color: #6f42c1;">
             <div class="label">Total Received</div>
             <div class="value" style="color:#6f42c1;">{{ total_received }}</div>
-            <div class="sub-value">Rs {{ total_received_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ total_received_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #1a2634;">
             <div class="label">Total Cheques</div>
             <div class="value" style="color:#1a2634;">{{ total_cheques }}</div>
-            <div class="sub-value">Rs {{ total_amount|floatformat:2 }}</div>
+            <div class="sub-value">Rs {{ total_amount|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -341,7 +342,7 @@
                         <td><strong>{{ cheque.cheque_no }}</strong></td>
                         <td>{{ cheque.bank.name }}</td>
                         <td>{{ cheque.customer_name }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ cheque.amount|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ cheque.amount|floatformat:2|intcomma }}</td>
                         <td>{{ cheque.cheque_date|date:"Y-m-d" }}</td>
                         <td>
                             <span class="badge-status {{ cheque.status|lower }}">

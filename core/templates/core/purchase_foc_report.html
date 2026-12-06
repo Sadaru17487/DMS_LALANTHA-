@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}FOC Products Received - LALANTHA DISTRIBUTORS{% endblock %}
@@ -253,7 +254,7 @@
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Total FOC Value</div>
-            <div class="value green">Rs {{ total_foc_value|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_foc_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #007bff;">
             <div class="label">Suppliers with FOC</div>
@@ -290,8 +291,8 @@
                         <td>{{ item.product.name }}</td>
                         <td>{{ item.product.category.name|default:"-" }}</td>
                         <td style="text-align:right;">{{ item.quantity|floatformat:0 }}</td>
-                        <td style="text-align:right;">Rs {{ item.cost_price|floatformat:2 }}</td>
-                        <td style="text-align:right; font-weight:600; color:#28a745;">Rs {{ item.total|floatformat:2 }}</td>
+                        <td style="text-align:right;">Rs {{ item.cost_price|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; font-weight:600; color:#28a745;">Rs {{ item.total|floatformat:2|intcomma }}</td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="8" style="text-align:center;color:#999;padding:20px;">No FOC records found.</td></tr>

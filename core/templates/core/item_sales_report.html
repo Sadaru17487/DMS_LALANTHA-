@@ -1,4 +1,8 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
+{% load static %}
+
+{% block title %}Item Sales Report - LALANTHA DISTRIBUTORS{% endblock %}
 {% block content %}
 
 <style>
@@ -84,7 +88,7 @@
     <div class="summary-box">
         <div>Total Charged Qty: <span style="color: #007bff;">{{ total_qty_sold }}</span></div>
         <div>Total FOC Qty: <span style="color: #fd7e14;">{{ total_foc_qty }}</span></div>
-        <div>Total Revenue: <span style="color: #28a745;">Rs {{ total_revenue|floatformat:2 }}</span></div>
+        <div>Total Revenue: <span style="color: #28a745;">Rs {{ total_revenue|floatformat:2|intcomma }}</span></div>
     </div>
     {% endif %}
 
@@ -100,7 +104,7 @@
             <div class="meta">
                 <span>Date: {{ group.bill.date|date:"Y-m-d" }}</span>
                 <span>Vehicle: {{ group.bill.vehicle.vehicle_number|default:"-" }}</span>
-                <span style="font-weight: 700; color: #28a745;">Total Bill: Rs {{ group.bill_total|floatformat:2 }}</span>
+                <span style="font-weight: 700; color: #28a745;">Total Bill: Rs {{ group.bill_total|floatformat:2|intcomma }}</span>
             </div>
         </div>
 
@@ -119,8 +123,8 @@
                 <tr>
                     <td style="font-weight: 600; color: #1a2634;">{{ item.product.name }}</td>
                     <td class="text-right" style="color: #007bff; font-weight: 600;">{{ item.quantity }}</td>
-                    <td class="text-right">{{ item.rate|floatformat:2 }}</td>
-                    <td class="text-right" style="font-weight: 700; color: #28a745;">{{ item.total|floatformat:2 }}</td>
+                    <td class="text-right">{{ item.rate|floatformat:2|intcomma }}</td>
+                    <td class="text-right" style="font-weight: 700; color: #28a745;">{{ item.total|floatformat:2|intcomma }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

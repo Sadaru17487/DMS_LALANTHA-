@@ -1,5 +1,7 @@
 {% extends 'core/base.html' %}
+{% load humanize %}   
 {% load static %}
+
 
 {% block title %}Collection Report - LALANTHA DISTRIBUTORS{% endblock %}
 
@@ -108,7 +110,7 @@
         </div>
         <div class="card">
             <div class="label">Amount Collected</div>
-            <div class="value amount">Rs {{ collected_amount|floatformat:2 }}</div>
+            <div class="value amount">Rs {{ collected_amount|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -135,7 +137,7 @@
                         <td style="text-align:center;">{{ rep.taken }}</td>
                         <td style="text-align:center; color:#28a745;">{{ rep.collected }}</td>
                         <td style="text-align:center; color:#dc3545;">{{ rep.not_collected }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ rep.amount|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ rep.amount|floatformat:2|intcomma }}</td>
                         <td style="text-align:center;">
                             {% if rep.taken > 0 %}
                                 {% widthratio rep.collected rep.taken 100 %}%
@@ -173,7 +175,7 @@
                         <td><strong>{{ collection.sales_bill.invoice_no }}</strong></td>
                         <td>{{ collection.sales_bill.shop_name }}</td>
                         <td>{{ collection.rep.name|default:"-" }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ collection.sales_bill.net_total|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ collection.sales_bill.net_total|floatformat:2|intcomma }}</td>
                         <td>{{ collection.date_taken|date:"Y-m-d" }}</td>
                         <td>
                             <span class="badge-status {{ collection.status|lower }}">
@@ -182,7 +184,7 @@
                         </td>
                         <td>
                             {% if collection.status == 'COLLECTED' %}
-                                Rs {{ collection.collection_amount|floatformat:2 }} ({{ collection.payment_method }})
+                                Rs {{ collection.collection_amount|floatformat:2|intcomma }} ({{ collection.payment_method }})
                             {% elif collection.status == 'NOT_COLLECTED' %}
                                 {{ collection.get_not_collected_reason_display|default:"-" }}
                             {% else %}

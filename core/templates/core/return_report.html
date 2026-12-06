@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Return Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -283,7 +284,7 @@
         </div>
         <div class="summary-card" style="border-top-color: #dc3545;">
             <div class="label">Total Return Value</div>
-            <div class="value red">Rs {{ total_return_value|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_return_value|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Good Returns</div>
@@ -304,7 +305,7 @@
             <div style="background:#f8f9fc; padding:15px; border-radius:8px; text-align:center;">
                 <span style="font-size:14px; color:#888;">{{ reason|title }}</span>
                 <div style="font-size:24px; font-weight:700; color:#dc3545;">{{ data.count }}</div>
-                <div style="font-size:16px; color:#dc3545;">Rs {{ data.value|floatformat:2 }}</div>
+                <div style="font-size:16px; color:#dc3545;">Rs {{ data.value|floatformat:2|intcomma }}</div>
             </div>
             {% endfor %}
         </div>
@@ -347,8 +348,8 @@
                         <td>{{ item.rep }}</td>
                         <td>{{ item.product }}</td>
                         <td style="text-align:right; color:#dc3545;">{{ item.qty|floatformat:0 }}</td>
-                        <td style="text-align:right;">Rs {{ item.rate|floatformat:2 }}</td>
-                        <td style="text-align:right; color:#dc3545; font-weight:600;">Rs {{ item.total|floatformat:2 }}</td>
+                        <td style="text-align:right;">Rs {{ item.rate|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; color:#dc3545; font-weight:600;">Rs {{ item.total|floatformat:2|intcomma }}</td>
                         <td>
                             {% if item.return_type == 'GOOD' %}
                                 <span class="return-badge-good">✅ Good</span>

@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Credit Purchase Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -242,15 +243,15 @@
         </div>
         <div class="summary-card" style="border-top-color: #fd7e14;">
             <div class="label">Total Invoice Amount</div>
-            <div class="value orange">Rs {{ total_credit_amount|floatformat:2 }}</div>
+            <div class="value orange">Rs {{ total_credit_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Total Paid</div>
-            <div class="value green">Rs {{ total_paid_amount|floatformat:2 }}</div>
+            <div class="value green">Rs {{ total_paid_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #dc3545;">
             <div class="label">Total Outstanding</div>
-            <div class="value red">Rs {{ total_outstanding|floatformat:2 }}</div>
+            <div class="value red">Rs {{ total_outstanding|floatformat:2|intcomma }}</div>
         </div>
     </div>
 
@@ -278,9 +279,9 @@
                         <td><strong>{{ purchase.invoice_no }}</strong></td>
                         <td>{{ purchase.supplier.name }}</td>
                         <td>{{ purchase.po_number|default:"-" }}</td>
-                        <td style="text-align:right; font-weight:600;">Rs {{ purchase.total|floatformat:2 }}</td>
-                        <td style="text-align:right; color:#28a745;">Rs {{ purchase.paid_amount|floatformat:2 }}</td>
-                        <td style="text-align:right; color:#dc3545;">Rs {{ item.outstanding|floatformat:2 }}</td>
+                        <td style="text-align:right; font-weight:600;">Rs {{ purchase.total|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; color:#28a745;">Rs {{ purchase.paid_amount|floatformat:2|intcomma }}</td>
+                        <td style="text-align:right; color:#dc3545;">Rs {{ item.outstanding|floatformat:2|intcomma }}</td>
                         <td>{{ purchase.due_date|date:"Y-m-d"|default:"-" }}</td>
                     </tr>
                     {% endwith %}
@@ -291,9 +292,9 @@
                 <tfoot>
                     <tr class="total-row">
                         <td colspan="4"><strong>GRAND TOTAL</strong></td>
-                        <td style="text-align:right;"><strong>Rs {{ total_credit_amount|floatformat:2 }}</strong></td>
-                        <td style="text-align:right;"><strong>Rs {{ total_paid_amount|floatformat:2 }}</strong></td>
-                        <td style="text-align:right; color:#dc3545;"><strong>Rs {{ total_outstanding|floatformat:2 }}</strong></td>
+                        <td style="text-align:right;"><strong>Rs {{ total_credit_amount|floatformat:2|intcomma }}</strong></td>
+                        <td style="text-align:right;"><strong>Rs {{ total_paid_amount|floatformat:2|intcomma }}</strong></td>
+                        <td style="text-align:right; color:#dc3545;"><strong>Rs {{ total_outstanding|floatformat:2|intcomma }}</strong></td>
                         <td></td>
                     </tr>
                 </tfoot>

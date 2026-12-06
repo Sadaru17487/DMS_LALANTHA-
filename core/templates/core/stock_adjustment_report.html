@@ -1,4 +1,8 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
+{% load static %}
+
+{% block title %}Stock Adjustment Report - LALANTHA DISTRIBUTORS{% endblock %}
 {% block content %}
 
 <style>
@@ -105,16 +109,16 @@
                         <strong>{{ adj.product.name }}</strong><br>
                         <small style="color:#888;">{{ adj.product.code }}</small>
                     </td>
-                    <td style="text-align: center; color: #666;">{{ adj.system_qty|floatformat:2 }}</td>
-                    <td style="text-align: center; font-weight: 600;">{{ adj.physical_qty|floatformat:2 }}</td>
+                    <td style="text-align: center; color: #666;">{{ adj.system_qty|floatformat:2|intcomma }}</td>
+                    <td style="text-align: center; font-weight: 600;">{{ adj.physical_qty|floatformat:2|intcomma }}</td>
                     <td style="text-align: center;" class="{% if adj.difference > 0 %}diff-positive{% elif adj.difference < 0 %}diff-negative{% endif %}">
-                        {% if adj.difference > 0 %}+{% endif %}{{ adj.difference|floatformat:2 }}
+                        {% if adj.difference > 0 %}+{% endif %}{{ adj.difference|floatformat:2|intcomma }}
                     </td>
                     <td>
                         <span style="font-size:12px; font-weight:600; color: #555;">{{ adj.get_reason_display }}</span>
                     </td>
                     <td style="text-align: right; font-weight: 600; color: {% if adj.cost_value < 0 %}#dc3545{% else %}#28a745{% endif %};">
-                        Rs {{ adj.cost_value|floatformat:2 }}
+                        Rs {{ adj.cost_value|floatformat:2|intcomma }}
                     </td>
                     <td style="font-size: 12px;">{{ adj.adjusted_by.username|default:"-" }}</td>
                 </tr>
@@ -129,8 +133,8 @@
 
     <!-- Summary Footer -->
     <div class="summary-box">
-        <div>Total Quantity Difference: <span class="{% if total_diff < 0 %}diff-negative{% else %}diff-positive{% endif %}">{{ total_diff|floatformat:2 }}</span></div>
-        <div>Net Financial Impact: <span style="color: {% if total_value < 0 %}#dc3545{% else %}#28a745{% endif %};">Rs {{ total_value|floatformat:2 }}</span></div>
+        <div>Total Quantity Difference: <span class="{% if total_diff < 0 %}diff-negative{% else %}diff-positive{% endif %}">{{ total_diff|floatformat:2|intcomma }}</span></div>
+        <div>Net Financial Impact: <span style="color: {% if total_value < 0 %}#dc3545{% else %}#28a745{% endif %};">Rs {{ total_value|floatformat:2|intcomma }}</span></div>
     </div>
 </div>
 

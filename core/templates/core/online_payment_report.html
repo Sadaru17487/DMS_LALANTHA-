@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}Online Payment Report - LALANTHA DISTRIBUTORS{% endblock %}
@@ -242,13 +243,13 @@
         </div>
         <div class="summary-card" style="border-top-color: #6f42c1;">
             <div class="label">Total Amount</div>
-            <div class="value purple">Rs {{ total_amount|floatformat:2 }}</div>
+            <div class="value purple">Rs {{ total_amount|floatformat:2|intcomma }}</div>
         </div>
         <div class="summary-card" style="border-top-color: #28a745;">
             <div class="label">Average Payment</div>
             <div class="value green">
                 {% if total_payments > 0 %}
-                    Rs {{ total_amount|divisibleby:total_payments|floatformat:2 }}
+                    Rs {{ total_amount|divisibleby:total_payments|floatformat:2|intcomma }}
                 {% else %}
                     Rs 0.00
                 {% endif %}
@@ -265,7 +266,7 @@
             <div style="background:#f8f9fc; padding:15px; border-radius:8px; text-align:center;">
                 <span style="font-size:14px; color:#888;">{{ item.payment_method }}</span>
                 <div style="font-size:24px; font-weight:700; color:#007bff;">{{ item.count }}</div>
-                <div style="font-size:16px; color:#6f42c1;">Rs {{ item.total|floatformat:2 }}</div>
+                <div style="font-size:16px; color:#6f42c1;">Rs {{ item.total|floatformat:2|intcomma }}</div>
             </div>
             {% endfor %}
         </div>
@@ -308,7 +309,7 @@
                         </td>
                         <td>{{ payment.reference_no|default:"-" }}</td>
                         <td style="text-align:right; font-weight:600; color:#6f42c1;">
-                            Rs {{ payment.amount|floatformat:2 }}
+                            Rs {{ payment.amount|floatformat:2|intcomma }}
                         </td>
                     </tr>
                     {% empty %}
