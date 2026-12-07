@@ -2165,8 +2165,8 @@ def cheque_list(request):
     if status:
         cheques = cheques.filter(status=status)
     
-    # ✅ Ordering: Oldest first
-    cheques = cheques.order_by('created_at', 'cheque_date')
+    # ✅ Ordering: Sort by cheque_date descending (latest date at top)
+    cheques = cheques.order_by('-cheque_date', '-created_at')
     
     banks = Bank.objects.filter(is_active=True)
     
