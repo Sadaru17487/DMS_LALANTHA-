@@ -187,8 +187,9 @@
                     <td><strong>{{ cheque.cheque_no }}</strong></td>
                     <td>{{ cheque.bank.name }}</td>
                     <td>
-                        <strong>{{ cheque.date|date:"Y-m-d" }}</strong>
-                        <br><small style="color:#888;">(Cheque: {{ cheque.cheque_date|date:"Y-m-d" }})</small>
+                        <!-- Show Cheque Date as main, and Received Date as small text -->
+                        <strong>{{ cheque.cheque_date|date:"Y-m-d" }}</strong>
+                        <br><small style="color:#888;">(Received: {{ cheque.date|date:"Y-m-d" }})</small>
                     </td>
                     <td style="font-weight:600;">Rs {{ cheque.amount|floatformat:2|intcomma }}</td>
                     <td>{{ cheque.customer_name }}</td>
