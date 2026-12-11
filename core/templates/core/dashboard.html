@@ -135,19 +135,20 @@
             <div class="label">Retail Price Value</div>
             <div class="value purple">Rs: {{ retail_value|floatformat:2|intcomma }}</div>
         </div>
-        <div class="dash-card">
-            <div class="label">This Month's Net Profit</div>
-            <div class="value {% if month_profit >= 0 %}green{% else %}red{% endif %}" style="color: {% if month_profit >= 0 %}#28a745{% else %}#dc3545{% endif %};">
-                Rs {{ month_profit|floatformat:2|intcomma }}
-            </div>
-        </div>
     </div>
 
     <!-- Row 3: Additional Stats -->
     <div class="row-bottom">
         <div class="dash-card">
             <div class="label">Total Credit Bills</div>
-            <div class="value orange">Rs: {{ total_credit_bills|floatformat:2|intcomma }}</div>
+            <div class="value orange">
+                Rs: 
+                {% if total_credit_bills > 1000000 %}
+                    {{ total_credit_bills|floatformat:0|intcomma }} <!-- Or use a custom template filter for M/B -->
+                {% else %}
+                    {{ total_credit_bills|floatformat:2|intcomma }}
+                {% endif %}
+            </div>
         </div>
         <div class="dash-card">
             <div class="label">Monthly Purch. Returns</div>

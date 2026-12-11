@@ -123,8 +123,25 @@ def dashboard(request):
         total_items += 1
     
     # ---------- CREDIT BILLS ----------
-    credit_bills = Payment.objects.filter(type='Credit')
-    total_credit_bills = credit_bills.aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    credit_bills = SalesBill.objects.filter(payments__type='Credit', payments__is_reversed=False).distinct()
+    
+    total_outstanding = Decimal('0')
+    for bill in credit_bills:
+        # Calculate what was actually paid (excluding the credit placeholder)
+        paid_amount = bill.payments.exclude(type='Credit').filter(is_reversed=False).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+        
+        # Outstanding is Net Total - Paid Amount
+        outstanding = bill.net_total - paid_amount
+        
+        if outstanding > 0:
+            total_outstanding += outstanding
+
+    # If you want to include PENDING bills that haven't been settled at all
+    pending_bills = SalesBill.objects.filter(status='PENDING')
+    for bill in pending_bills:
+         # (Ensure you don't double count if it's already in credit_bills)
+        if bill not in credit_bills:
+             total_outstanding += bill.net_total
     
     # ---------- PURCHASE RETURNS (Monthly) ----------
     # Using Sales Returns as a proxy for purchase returns
@@ -154,7 +171,7 @@ def dashboard(request):
         'month_profit': month_profit,
         'inventory_value': inventory_value,
         'retail_value': retail_value,
-        'total_credit_bills': total_credit_bills,
+        'total_credit_bills': total_outstanding,
         'month_purch_returns': month_purch_returns,
         'total_items': total_items,
         'recent_products': recent_products,
@@ -3167,6 +3184,7 @@ def create_sales_bill(request):
                                         date=bill.date, # 👈 ADD THIS
                                         amount=multi_amount1, 
                                         sales_bill=bill, 
+                                        customer_name=(bill.shop_name or bill.shop_code or 'N/A'),
                                         status='PENDING'
                                     )
                                 except Exception: pass
@@ -3181,7 +3199,8 @@ def create_sales_bill(request):
                                         cheque_date=request.POST.get('multi_cheque_date_2', ''),
                                         date=bill.date, # 👈 ADD THIS
                                         amount=multi_amount2, 
-                                        sales_bill=bill, 
+                                        sales_bill=bill,
+                                        customer_name=(bill.shop_name or bill.shop_code or 'N/A'), 
                                         status='PENDING'
                                     )
                                 except Exception: pass
@@ -3264,7 +3283,7 @@ def create_sales_bill(request):
 @permission_required('view_expenses')
 def expense_list(request):
     """List all expenses with filters"""
-    expenses = Expense.objects.all().select_related('vehicle', 'employee', 'approved_by')
+    expenses = Expense.objects.all().order_by('-date', '-id')
     
     # Search
     search = request.GET.get('search', '')
@@ -4814,10 +4833,9 @@ def sold_items_report(request):
     
     # Base query: SalesBill completed, date range
     bills = SalesBill.objects.filter(
-        date__gte=start_date_obj,
-        date__lte=end_date_obj,
-        status='COMPLETED'
-    )
+    date__gte=start_date_obj,
+    date__lte=end_date_obj
+    ).exclude(status='CANCELLED')
     
     if vehicle_id and vehicle_id.isdigit():
         bills = bills.filter(vehicle_id=int(vehicle_id))
