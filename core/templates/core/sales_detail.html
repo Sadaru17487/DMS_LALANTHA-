@@ -112,8 +112,8 @@
                     {% endfor %}
                     <tr class="total-row">
                         <td colspan="3"></td>
-                        <td style="text-align:right;">Subtotal:</td>
-                        <td style="text-align:right;">Rs {{ bill.subtotal|floatformat:2 }}</td>
+                        <td style="text-align:right;color:red;">Discount:</td>
+                        <td style="text-align:right;color:red;">- Rs {{ total_discount|floatformat:2 }}</td>
                     </tr>
                     <tr class="total-row">
                         <td colspan="3"></td>

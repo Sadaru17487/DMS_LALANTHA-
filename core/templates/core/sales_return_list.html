@@ -92,6 +92,10 @@
                     <td>
                         <div class="action-icons">
                             <a href="/sales-return-detail/{{ r.id }}/" class="view" title="View">👁️</a>
+                            {% if request.user.is_superuser or request.user.profile.role == 'Admin' %}
+                            <a href="/sales-return/delete/{{ r.id }}/" class="delete" title="Delete"
+                            onclick="return confirm('⚠️ Delete return {{ r.return_no }}? Stock and applied credit will be reversed.');">🗑️</a>
+                            {% endif %}
                         </div>
                     </td>
                 </tr>

@@ -285,5 +285,9 @@ urlpatterns = [
 
     path('approve-loading/', views.approve_stock_loading, name='approve_stock_loading'),
 
+    path('api/invoices/search/', views.invoice_search_api, name='invoice_search_api'),
+
+    path('sales-return/delete/<int:return_id>/', views.delete_sales_return, name='delete_sales_return'),
+
     
 ]

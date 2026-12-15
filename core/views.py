@@ -215,19 +215,21 @@ def sales_list(request):
     # Process each bill to get payment status and display info
     bill_list = []
     for bill in bills:
-        # Calculate total paid (excluding Credit)
-        paid_amount = bill.payments.exclude(type='Credit').aggregate(total=Sum('amount'))['total'] or Decimal('0')
-        
+        # ✅ Calculate total paid (excluding Credit AND reversed payments)
+        paid_amount = bill.payments.filter(
+            is_reversed=False
+        ).exclude(type='Credit').aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
         # Determine display status
         if paid_amount >= bill.net_total:
             display_status = 'COMPLETE'
         else:
             display_status = 'CREDIT'
-        
+
         bill.display_status = display_status
         bill.display_customer = bill.shop_name or bill.shop_code or 'N/A'
         bill.total_items = bill.items.count()
-        
+
         bill_list.append(bill)
 
     page_number = request.GET.get('page', 1)
@@ -752,6 +754,31 @@ def sales_detail(request, bill_id):
     )['total'] or Decimal('0')
     
     outstanding = bill.net_total - total_paid
+
+    # ✅ NEW: Calculate Total Discount (Item discounts + Bill discount)
+    # 1. Bill-level discount
+    bill_discount = bill.bill_discount_amount or Decimal('0')
+    
+    # 2. Item-level discounts
+    # Calculate the gross total before item discounts
+    gross_items_total = Decimal('0')
+    item_discount_total = Decimal('0')
+    
+    for item in items:
+        # Original line total before item discount
+        line_gross = item.quantity * item.rate
+        gross_items_total += line_gross
+        
+        # Actual saved total (after item discount)
+        line_net = item.total
+        
+        # Difference is the item discount
+        if line_gross > line_net:
+            item_discount_total += (line_gross - line_net)
+
+    # Combine both
+    total_discount = item_discount_total + bill_discount
+
     
     context = {
         'bill': bill,
@@ -760,6 +787,7 @@ def sales_detail(request, bill_id):
         'status': status,
         'total_paid': total_paid,
         'outstanding': outstanding,
+        'total_discount': total_discount,
     }
     
     return render(request, 'core/sales_detail.html', context)
@@ -2329,12 +2357,15 @@ def bounce_cheque(request, cheque_id):
                 cheque.save()
                 logger.info(f"Cheque {cheque.cheque_no} marked as BOUNCED")
 
-                # ===== 2. Reverse the Cheque payment =====
+                # ===== 2. Reverse the correct Cheque payment =====
                 payment = Payment.objects.filter(
-                    bill=bill,
-                    type='Cheque',
-                    is_reversed=False
-                ).first()
+                    bill=bill, type='Cheque', amount=cheque.amount, is_reversed=False
+                ).order_by('-id').first()
+                if not payment:
+                    payment = Payment.objects.filter(
+                        bill=bill, type='Cheque', is_reversed=False
+                    ).order_by('-id').first()
+
                 if payment:
                     payment.is_reversed = True
                     if hasattr(payment, 'reversed_at'):
@@ -2348,43 +2379,35 @@ def bounce_cheque(request, cheque_id):
                 else:
                     logger.warning(f"No matching Cheque payment found for bill {bill.invoice_no}")
 
-                # ===== 3. Create/Update Credit payment =====
-                credit_payment = Payment.objects.filter(bill=bill, type='Credit').first()
-                if credit_payment:
-                    credit_payment.amount += cheque.amount
-                    credit_payment.save()
-                else:
-                    Payment.objects.create(
-                        bill=bill,
-                        type='Credit',
-                        amount=cheque.amount
-                    )
-                logger.info(f"Credit payment set for amount {cheque.amount}")
+                # ===== 3. Ensure Credit payment reflects the actual shortfall =====
+                real_paid = Payment.objects.filter(
+                    bill=bill, is_reversed=False
+                ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
 
-               # 4. Recalculate outstanding - EXCLUDE reversed payments
-                non_credit_total = bill.payments.filter(
-                    is_reversed=False
-                ).exclude(type='Credit').aggregate(total=Sum('amount'))['total'] or Decimal('0')
+                existing_credit = Payment.objects.filter(
+                    bill=bill, type='Credit', is_reversed=False
+                ).aggregate(t=Sum('amount'))['t'] or Decimal('0')
 
-                credit_total = bill.payments.filter(
-                    type='Credit',
-                    is_reversed=False
-                ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+                required_credit = (bill.net_total or Decimal('0')) - real_paid
+                if required_credit > 0:
+                    diff = required_credit - existing_credit
+                    if diff > 0:
+                        Payment.objects.create(bill=bill, type='Credit', amount=diff, payment_date=bill.date)
+                        logger.info(f"Credit payment increased by {diff}")
+                    elif diff < 0:
+                        cp = Payment.objects.filter(bill=bill, type='Credit', is_reversed=False).order_by('-id').first()
+                        if cp:
+                            cp.amount = max(Decimal('0'), cp.amount + diff)
+                            cp.save()
+                            logger.info(f"Credit payment reduced by {abs(diff)}")
 
-                # Outstanding = Bill Total - (Real payments received, excluding Credit)
-                outstanding = bill.net_total - non_credit_total
-
-                logger.info(f"BOUNCE CALC: net_total={bill.net_total}, non_credit_paid={non_credit_total}, credit_owed={credit_total}, outstanding={outstanding}")
-
-                # 5. Update bill status
+                # ===== 4/5. Recalculate & set status =====
+                outstanding = (bill.net_total or Decimal('0')) - real_paid
                 if outstanding > 0:
                     bill.status = 'PENDING'
-                    bill.save()
-                    logger.info(f"✅ Bill {bill.invoice_no} set to PENDING (outstanding: {outstanding})")
                 else:
                     bill.status = 'COMPLETED'
-                    bill.save()
-                    logger.info(f"Bill {bill.invoice_no} kept as COMPLETED (outstanding: {outstanding})")
+                bill.save()
  
                 # ===== 6. Reset Credit Collection =====
                 try:
@@ -3980,7 +4003,7 @@ def vehicle_delete(request, vehicle_id):
 
 
 @login_required
-@permission_required('manage_transfers')
+@permission_required('view_stock')
 def transfer_create(request):
     """Create a new stock transfer between vehicles"""
     vehicles = Vehicle.objects.filter(is_active=True)
@@ -5126,9 +5149,7 @@ def free_issue_report(request):
 @login_required
 @permission_required('view_reports')
 def discount_report(request):
-    """Discount Report – shows all bill-level AND item-level discounts"""
-    from django.db.models import Q
-    
+
     today = date.today()
     start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
     end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
@@ -7753,17 +7774,35 @@ def create_sales_return(request):
                             logger.warning(f"Unapplied credit: Rs {remaining} for customer {customer.name}")
                     
                     elif settlement_type == 'DAY_BILL':
-                        # Apply to today's bill for the customer
-                        today_bill = SalesBill.objects.filter(
-                            date=return_date,
-                            shop_code=shop_code
-                        ).first()
-                        if today_bill:
-                            apply_amt = min(net_credit, today_bill.net_total)
-                            today_bill.net_total -= apply_amt
-                            today_bill.save()
-                            applied_amount = apply_amt
-                            logger.info(f"Applied Rs {apply_amt} to today's bill {today_bill.invoice_no}")
+                        # ✅ Apply to the SPECIFIC invoice selected by the user
+                        deduct_invoice_id = request.POST.get('deduct_invoice_id', '').strip()
+                        if deduct_invoice_id and deduct_invoice_id.isdigit():
+                            target_bill = SalesBill.objects.filter(id=int(deduct_invoice_id)).first()
+                            if target_bill:
+                                paid = target_bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+                                bill_outstanding = (target_bill.net_total or Decimal('0')) - paid
+                                if bill_outstanding > 0:
+                                    apply_amt = min(net_credit, bill_outstanding)
+                                    # Record as an adjustment payment (Cash type so it counts as paid)
+                                    Payment.objects.create(
+                                        bill=target_bill,
+                                        type='Cash',
+                                        amount=apply_amt,
+                                        payment_date=return_date,
+                                    )
+                                    applied_amount = apply_amt
+                                    # Update bill status if fully settled
+                                    new_paid = paid + apply_amt
+                                    if new_paid >= target_bill.net_total:
+                                        target_bill.status = 'COMPLETED'
+                                        target_bill.save()
+                                    logger.info(f"Applied Rs {apply_amt} to selected invoice {target_bill.invoice_no}")
+                                else:
+                                    messages.warning(request, f'⚠️ Selected invoice {target_bill.invoice_no} is already fully paid.')
+                            else:
+                                messages.warning(request, '⚠️ Selected invoice not found. Credit not applied.')
+                        else:
+                            messages.warning(request, '⚠️ No invoice selected for deduction. Credit not applied.')
                     
                     elif settlement_type == 'CASH':
                         cash_refunded = net_credit
@@ -8038,6 +8077,86 @@ def sales_return_print(request, return_id):
         'exchange_items': return_doc.exchange_items.select_related('product'),
     }
     return render(request, 'core/sales_return_print.html', context)  
+
+
+@login_required
+def invoice_search_api(request):
+    """Search outstanding invoices for DAY_BILL deduction."""
+    q = request.GET.get('q', '').strip()
+    if len(q) < 2:
+        return JsonResponse({'invoices': []})
+
+    bills = SalesBill.objects.filter(
+        Q(invoice_no__icontains=q) | Q(shop_name__icontains=q) | Q(shop_code__icontains=q)
+    ).exclude(status='CANCELLED').order_by('-date')[:30]
+
+    results = []
+    for b in bills:
+        paid = b.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+        outstanding = (b.net_total or Decimal('0')) - paid
+        if outstanding > Decimal('0.01'):
+            results.append({
+                'id': b.id,
+                'invoice_no': b.invoice_no,
+                'customer': b.shop_name or b.shop_code or 'N/A',
+                'date': b.date.strftime('%Y-%m-%d'),
+                'outstanding': float(outstanding),
+            })
+    return JsonResponse({'invoices': results})
+
+
+@login_required
+@admin_only
+def delete_sales_return(request, return_id):
+    """Delete a sales return (Admin only) and reverse stock/payment effects."""
+    return_doc = get_object_or_404(SalesReturn, id=return_id)
+
+    if request.method == 'POST':
+        try:
+            with transaction.atomic():
+                # Reverse stock for GOOD returns
+                for item in return_doc.items.all():
+                    if return_doc.return_type == 'GOOD':
+                        vs = VehicleStock.objects.filter(
+                            vehicle=return_doc.vehicle, product=item.product
+                        ).first()
+                        if vs:
+                            vs.quantity -= item.quantity
+                            if vs.quantity < 0:
+                                vs.quantity = 0
+                            vs.save()
+
+                # Reverse stock for exchange items (they were deducted, so add back)
+                for ex in return_doc.exchange_items.all():
+                    vs, created = VehicleStock.objects.get_or_create(
+                        vehicle=return_doc.vehicle, product=ex.product
+                    )
+                    vs.quantity += ex.quantity
+                    vs.save()
+
+                # Reverse any applied payments created by this return
+                if return_doc.applied_amount and return_doc.applied_amount > 0:
+                    # Find matching payment(s) on the target bill created with return date
+                    # (best effort: reverse the most recent matching Cash payment for this amount)
+                    payments = Payment.objects.filter(
+                        bill__shop_code=return_doc.shop_code,
+                        type='Cash',
+                        amount=return_doc.applied_amount,
+                        payment_date=return_doc.date,
+                    ).order_by('-id')[:1]
+                    for p in payments:
+                        p.is_reversed = True
+                        p.save()
+
+                return_no = return_doc.return_no
+                return_doc.delete()
+                messages.success(request, f'✅ Return {return_no} deleted successfully.')
+        except Exception as e:
+            logger.error(f"delete_sales_return error: {e}")
+            messages.error(request, f'❌ Error deleting return: {str(e)}')
+        return redirect('/sales-return-list/')
+
+    return render(request, 'core/sales_return_confirm_delete.html', {'return_doc': return_doc})
 
 
 @login_required
@@ -8864,11 +8983,9 @@ def take_for_collection(request):
 @login_required
 @admin_only
 def edit_sales_bill(request, bill_id):
-    
     bill = get_object_or_404(SalesBill, id=bill_id)
-    
-    if request.method == 'POST':
 
+    if request.method == 'POST':
         bill_date_str = request.POST.get('bill_date')
         if bill_date_str:
             try:
@@ -8878,118 +8995,217 @@ def edit_sales_bill(request, bill_id):
                     return redirect('/sales/')
             except ValueError:
                 pass
-        
-        form = SalesBillForm(request.POST)
 
         try:
             with transaction.atomic():
-                # 1. REVERT OLD STOCK (Add back to vehicle)
-                old_items = bill.items.all()
+                # ============================================================
+                # 1. SNAPSHOT OLD ITEMS AND REVERT OLD STOCK
+                # ============================================================
+                old_items = list(bill.items.all())
                 if bill.vehicle:
                     for item in old_items:
-                        vs, created = VehicleStock.objects.get_or_create(vehicle=bill.vehicle, product=item.product)
-                        # If it was a normal sale, add the quantity back
+                        vs, created = VehicleStock.objects.get_or_create(
+                            vehicle=bill.vehicle, product=item.product
+                        )
                         if item.quantity > 0:
                             vs.quantity += item.quantity
-                        # If it was a return, subtract the quantity back
                         elif item.quantity < 0:
                             vs.quantity -= abs(item.quantity)
                         vs.save()
-                
-                # 2. DELETE OLD ITEMS & PAYMENTS
-                old_items.delete()
-                bill.payments.all().delete()
-                
-                # 3. ADD NEW ITEMS
-                subtotal = Decimal('0')
+
+                # ============================================================
+                # 2. PARSE ALL NEW ITEMS FIRST (Validation before stock changes)
+                # ============================================================
+                parsed_items = []
+                validation_errors = []
                 i = 1
                 while f'product_{i}' in request.POST:
                     product_id = request.POST.get(f'product_{i}')
                     qty_str = request.POST.get(f'qty_{i}', '0')
                     rate_str = request.POST.get(f'rate_{i}', '0')
-                    is_foc = request.POST.get(f'is_foc_{i}') == 'true'
-                    
-                    if not product_id or not qty_str or qty_str == '0':
+                    # ✅ FIX: HTML checkbox sends 'on' when checked, not 'true'
+                    is_foc_raw = request.POST.get(f'is_foc_{i}', '')
+                    is_foc = is_foc_raw in ('on', 'true', 'True', '1')
+
+                    if not product_id or not qty_str or Decimal(qty_str or '0') == 0:
                         i += 1
                         continue
-                    
-                    product = Product.objects.get(id=product_id)
+
+                    try:
+                        product = Product.objects.get(id=product_id)
+                    except Product.DoesNotExist:
+                        validation_errors.append(f"❌ Product ID {product_id} not found.")
+                        i += 1
+                        continue
+
                     qty = Decimal(qty_str)
-                    rate = Decimal(rate_str)
-                    
+                    rate = Decimal(rate_str or '0')
+
+                    if qty != qty.to_integral_value():
+                        validation_errors.append(f"❌ Quantity cannot contain decimals for {product.name}.")
+                        i += 1
+                        continue
+
                     if is_foc:
                         rate = Decimal('0')
                         total = Decimal('0')
                     else:
                         total = qty * rate
-                        subtotal += total
-                        
-                    # Deduct new stock from VehicleStock
-                    if bill.vehicle:
-                        vs = VehicleStock.objects.filter(vehicle=bill.vehicle, product=product).first()
+
+                    # Validate stock availability (considering reverted stock)
+                    if bill.vehicle and qty > 0:
+                        vs = VehicleStock.objects.filter(
+                            vehicle=bill.vehicle, product=product
+                        ).first()
                         if not vs:
-                            if qty > 0:
-                                raise Exception(f"❌ {product.name} is not loaded on {bill.vehicle.vehicle_number}.")
-                            vs = VehicleStock.objects.create(vehicle=bill.vehicle, product=product, quantity=0)
-                        
-                        if qty > 0 and vs.quantity < qty:
-                            raise Exception(f"❌ Not enough stock on {bill.vehicle.vehicle_number} for {product.name}. Available: {vs.quantity}")
-                            
+                            validation_errors.append(
+                                f"❌ {product.name} is not loaded on {bill.vehicle.vehicle_number}."
+                            )
+                            i += 1
+                            continue
+                        if vs.quantity < qty:
+                            validation_errors.append(
+                                f"❌ Not enough stock on {bill.vehicle.vehicle_number} for {product.name}. Available: {vs.quantity}"
+                            )
+                            i += 1
+                            continue
+
+                    parsed_items.append({
+                        'product': product,
+                        'quantity': qty,
+                        'rate': rate,
+                        'total': total,
+                        'is_foc': is_foc,
+                    })
+                    i += 1
+
+                if validation_errors:
+                    # Roll back everything (reverted stock will be rolled back by transaction.atomic)
+                    raise Exception(' | '.join(validation_errors))
+
+                if not parsed_items:
+                    raise Exception('❌ No valid items in the bill.')
+
+                # ============================================================
+                # 3. DELETE OLD ITEMS & PAYMENTS, CREATE NEW ITEMS
+                # ============================================================
+                bill.items.all().delete()
+                bill.payments.all().delete()
+
+                subtotal = Decimal('0')
+                for item in parsed_items:
+                    product = item['product']
+                    qty = item['quantity']
+                    rate = item['rate']
+                    total = item['total']
+
+                    # Deduct new stock
+                    if bill.vehicle and qty > 0:
+                        vs = VehicleStock.objects.filter(
+                            vehicle=bill.vehicle, product=product
+                        ).first()
                         vs.quantity -= qty
                         vs.save()
-                    
-                    # ✅ Use SalesItem
+
                     SalesItem.objects.create(
-                        bill=bill, 
-                        product=product, 
-                        quantity=qty, 
+                        bill=bill,
+                        product=product,
+                        quantity=qty,
                         rate=rate,
-                        discounted_rate=rate, 
-                        total=total, 
-                        is_foc=is_foc
+                        discounted_rate=rate,
+                        total=total,
+                        is_foc=item['is_foc'],
                     )
-                    i += 1
-                    
+
+                    if not item['is_foc']:
+                        subtotal += total
+
+                # ============================================================
                 # 4. CALCULATE DISCOUNT & NET TOTAL
+                # ============================================================
                 disc_type = request.POST.get('bill_discount_type', '')
                 disc_val = Decimal(request.POST.get('bill_discount_value', '0') or '0')
                 disc_amount = Decimal('0')
-                
+
                 if disc_type == 'PERCENTAGE' and disc_val > 0:
                     disc_amount = (subtotal * disc_val) / 100
                 elif disc_type == 'FIXED' and disc_val > 0:
                     disc_amount = min(disc_val, subtotal)
-                    
+
                 bill.subtotal = subtotal
                 bill.bill_discount_type = disc_type if disc_val > 0 else None
                 bill.bill_discount_value = disc_val if disc_val > 0 else Decimal('0')
                 bill.bill_discount_amount = disc_amount
                 bill.net_total = subtotal - disc_amount
-                
-                # 5. HANDLE PAYMENTS
+
+                # ============================================================
+                # 5. HANDLE PAYMENTS (Respect type: Cash/Credit/Cheque/Online/Multi)
+                # ============================================================
                 payment_method = request.POST.get('payment_method', 'Cash')
-                
+
                 if payment_method == 'Multi':
                     type1 = request.POST.get('multi_type1', 'Cash')
                     amt1 = Decimal(request.POST.get('multi_amount1', '0') or '0')
                     type2 = request.POST.get('multi_type2', 'Cash')
                     amt2 = Decimal(request.POST.get('multi_amount2', '0') or '0')
-                    
-                    if amt1 > 0: Payment.objects.create(bill=bill, type=type1, amount=amt1)
-                    if amt2 > 0: Payment.objects.create(bill=bill, type=type2, amount=amt2)
-                    
-                    bill.status = 'PENDING' if 'Credit' in [type1, type2] else 'COMPLETED'
+
+                    if amt1 > 0:
+                        Payment.objects.create(bill=bill, type=type1, amount=amt1, payment_date=bill.date)
+                        if type1 == 'Cheque':
+                            cno1 = request.POST.get('multi_cheque_no_1', '').strip()
+                            cdate1 = request.POST.get('multi_cheque_date_1', '').strip()
+                            bank1 = request.POST.get('multi_cheque_bank_1', '').strip()
+                            if cno1 and cdate1 and bank1.isdigit():
+                                try:
+                                    b1 = Bank.objects.get(id=int(bank1))
+                                    Cheque.objects.create(
+                                        cheque_no=cno1,
+                                        bank=b1,
+                                        cheque_date=cdate1,
+                                        date=bill.date,
+                                        amount=amt1,
+                                        customer_name=(bill.shop_name or bill.shop_code or 'N/A'),
+                                        sales_bill=bill,
+                                        status='PENDING',
+                                    )
+                                except Bank.DoesNotExist:
+                                    pass
+
+                    if amt2 > 0:
+                        Payment.objects.create(bill=bill, type=type2, amount=amt2, payment_date=bill.date)
+                        if type2 == 'Cheque':
+                            cno2 = request.POST.get('multi_cheque_no_2', '').strip()
+                            cdate2 = request.POST.get('multi_cheque_date_2', '').strip()
+                            bank2 = request.POST.get('multi_cheque_bank_2', '').strip()
+                            if cno2 and cdate2 and bank2.isdigit():
+                                try:
+                                    b2 = Bank.objects.get(id=int(bank2))
+                                    Cheque.objects.create(
+                                        cheque_no=cno2,
+                                        bank=b2,
+                                        cheque_date=cdate2,
+                                        date=bill.date,
+                                        amount=amt2,
+                                        customer_name=(bill.shop_name or bill.shop_code or 'N/A'),
+                                        sales_bill=bill,
+                                        status='PENDING',
+                                    )
+                                except Bank.DoesNotExist:
+                                    pass
+
+                    bill.status = 'PENDING' if 'Credit' in (type1, type2) else 'COMPLETED'
+
                 else:
-                    pay_amount = Decimal(request.POST.get('payment_amount', bill.net_total) or bill.net_total)
-                    Payment.objects.create(bill=bill, type=payment_method, amount=pay_amount)
-                    
-                    bill.status = 'PENDING' if payment_method == 'Credit' else 'COMPLETED'
-                    
+                    # Cash / Online
+                    pay_amount = Decimal(request.POST.get('payment_amount', str(bill.net_total)) or str(bill.net_total))
+                    Payment.objects.create(bill=bill, type=payment_method, amount=pay_amount, payment_date=bill.date)
+                    bill.status = 'COMPLETED'
+
                 bill.save()
-                
+
             messages.success(request, f'✅ Bill {bill.invoice_no} updated successfully!')
             return redirect('/sales-list/')
-            
+
         except Exception as e:
             messages.error(request, f'❌ Error updating bill: {str(e)}')
             return redirect(f'/sales/edit/{bill.id}/')
@@ -8997,7 +9213,7 @@ def edit_sales_bill(request, bill_id):
     # GET Request
     items = bill.items.all().select_related('product')
     payments = bill.payments.all()
-    
+
     context = {
         'bill': bill,
         'items': items,
@@ -9100,6 +9316,8 @@ def daily_sales_summary(request):
 
     returns_list = list(returns)
     total_returns = sum(r.return_value for r in returns_list)
+    returns_applied = returns.aggregate(t=Sum('applied_amount'))['t'] or Decimal('0')
+    returns_cash_refunded = returns.aggregate(t=Sum('cash_refunded'))['t'] or Decimal('0')
 
     try:
         stock_losses = StockAdjustment.objects.filter(date=target_date, difference__lt=0)
@@ -9145,9 +9363,10 @@ def daily_sales_summary(request):
         'today_net_cash': today_net_cash,
         'locked_until_date': settings.locked_until_date,
         'is_locked': is_locked,
+        'returns_applied': returns_applied,
+        'returns_cash_refunded': returns_cash_refunded,
     }
     return render(request, 'core/daily_sales_summary.html', context)
-
 
 
 @login_required

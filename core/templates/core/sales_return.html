@@ -232,6 +232,24 @@
                 </label>
             </div>
         </div>
+
+        <!-- ✅ NEW: Invoice selector shown only for DAY_BILL -->
+        <div id="dayBillInvoiceBox" style="display:none; margin-top:15px; padding:15px; background:#f8f0ff; border:2px solid #6f42c1; border-radius:8px; position:relative;">
+            <label style="font-weight:600; color:#6f42c1; display:block; margin-bottom:6px;">
+                🧾 Select Invoice to Deduct Credit From *
+            </label>
+            <input type="text" id="invoiceSearchInput" placeholder="Type invoice no, customer name or code..." autocomplete="off"
+                style="width:100%; padding:10px 12px; border:2px solid #6f42c1; border-radius:8px;">
+            <div id="invoiceSearchResults" style="display:none; position:absolute; left:15px; right:15px; top:100%; background:white; border:2px solid #6f42c1; border-radius:8px; max-height:260px; overflow-y:auto; z-index:1000;"></div>
+            <input type="hidden" name="deduct_invoice_id" id="deductInvoiceId" value="">
+            <input type="hidden" name="deduct_invoice_no" id="deductInvoiceNo" value="">
+            <div id="selectedInvoiceInfo" style="display:none; margin-top:10px; padding:10px; background:white; border-radius:8px; border:1px solid #6f42c1;">
+                <div style="font-weight:600; color:#1a2634;">Selected: <span id="selectedInvoiceLabel"></span></div>
+                <div style="font-size:13px; color:#666; margin-top:4px;">
+                    Outstanding: <strong id="selectedInvoiceOutstanding">Rs 0.00</strong>
+                </div>
+            </div>
+        </div>
         
         <div class="field-group" style="margin-top: 15px;">
             <label>Notes</label>
@@ -551,6 +569,92 @@
             addHidden(`exchange_rate_${i}`, item.rate);
         });
     });
+
+    // ============================================================
+    // SETTLEMENT -> SHOW/HIDE INVOICE BOX
+    // ============================================================
+    function onSettlementChange() {
+        const val = document.querySelector('input[name="settlement_type"]:checked').value;
+        const box = document.getElementById('dayBillInvoiceBox');
+        if (val === 'DAY_BILL') {
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+            document.getElementById('deductInvoiceId').value = '';
+            document.getElementById('deductInvoiceNo').value = '';
+            document.getElementById('selectedInvoiceInfo').style.display = 'none';
+            document.getElementById('invoiceSearchInput').value = '';
+        }
+    }
+
+    // ============================================================
+    // INVOICE SEARCH FOR DEDUCTION
+    // ============================================================
+    let invoiceSearchTimer = null;
+    document.getElementById('invoiceSearchInput').addEventListener('input', function() {
+        clearTimeout(invoiceSearchTimer);
+        const q = this.value.trim();
+        const results = document.getElementById('invoiceSearchResults');
+        if (q.length < 2) {
+            results.style.display = 'none';
+            return;
+        }
+        invoiceSearchTimer = setTimeout(() => {
+            fetch(`/api/invoices/search/?q=${encodeURIComponent(q)}`)
+                .then(r => r.json())
+                .then(data => {
+                    const list = data.invoices || [];
+                    if (list.length === 0) {
+                        results.innerHTML = '<div style="padding:10px;color:#999;">No outstanding invoices found.</div>';
+                        results.style.display = 'block';
+                        return;
+                    }
+                    results.innerHTML = list.map(inv => `
+                        <div style="padding:10px 14px; cursor:pointer; border-bottom:1px solid #eee;"
+                            onclick="selectDeductInvoice(${inv.id}, '${inv.invoice_no}', '${inv.customer.replace(/'/g, "\\'")}', ${inv.outstanding})">
+                            <div style="font-weight:600; color:#1a2634;">${inv.invoice_no} — ${inv.customer}</div>
+                            <div style="font-size:12px; color:#888;">${inv.date} • Outstanding: <strong style="color:#dc3545;">Rs ${inv.outstanding.toFixed(2)}</strong></div>
+                        </div>
+                    `).join('');
+                    results.style.display = 'block';
+                })
+                .catch(() => { results.style.display = 'none'; });
+        }, 300);
+    });
+
+        // inside returnForm submit handler, after existing validations:
+    const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
+    if (settlementType === 'DAY_BILL' && !document.getElementById('deductInvoiceId').value) {
+        e.preventDefault();
+        alert('Please select an invoice to deduct the credit from.');
+        return;
+    }
+
+    function selectDeductInvoice(id, invoiceNo, customer, outstanding) {
+        document.getElementById('deductInvoiceId').value = id;
+        document.getElementById('deductInvoiceNo').value = invoiceNo;
+        document.getElementById('invoiceSearchInput').value = invoiceNo;
+        document.getElementById('invoiceSearchResults').style.display = 'none';
+        document.getElementById('selectedInvoiceLabel').textContent = `${invoiceNo} — ${customer}`;
+        document.getElementById('selectedInvoiceOutstanding').textContent = `Rs ${outstanding.toFixed(2)}`;
+        document.getElementById('selectedInvoiceInfo').style.display = 'block';
+    }
+
+    document.addEventListener('click', function(e) {
+        const box = document.getElementById('invoiceSearchResults');
+        const input = document.getElementById('invoiceSearchInput');
+        if (box && input && !box.contains(e.target) && e.target !== input) {
+            box.style.display = 'none';
+        }
+    });
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', function() {
+        onSettlementChange();
+    });
+
+
+
 </script>
 
 {% endblock %}

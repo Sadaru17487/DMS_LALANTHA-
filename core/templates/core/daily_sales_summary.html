@@ -244,6 +244,14 @@
         </table>
     </div>
 
+    <div style="margin-top:10px; font-size:14px; color:#555;">
+        <strong>Return Deductions Applied to Invoices:</strong>
+        Rs {{ returns_applied|floatformat:2|intcomma }}
+        &nbsp;|&nbsp;
+        <strong>Cash Refunded:</strong>
+        Rs {{ returns_cash_refunded|floatformat:2|intcomma }}
+    </div>
+
     <!-- 8. Final Summary Table (Bottom) -->
     <!-- ✅ Added 'print-only-summary' class here -->
     <div class="summary-table-container print-only-summary">
