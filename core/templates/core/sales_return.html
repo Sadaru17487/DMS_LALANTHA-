@@ -215,31 +215,31 @@
             <div class="settlement-options">
                 <div style="width:100%; font-weight:600; color:#333; margin-bottom:10px;">💰 Apply Credit To:</div>
                 <label>
-                    <input type="radio" name="settlement_type" value="CREDIT" checked>
+                    <input type="radio" name="settlement_type" value="CREDIT" checked onchange="onSettlementChange()">
                     Customer Credit Outstanding
                 </label>
                 <label>
-                    <input type="radio" name="settlement_type" value="DAY_BILL">
-                    Deduct from Today's Bill
+                    <input type="radio" name="settlement_type" value="DAY_BILL" onchange="onSettlementChange()">
+                    Deduct from Bill (Select Invoice)
                 </label>
                 <label>
-                    <input type="radio" name="settlement_type" value="CASH">
+                    <input type="radio" name="settlement_type" value="CASH" onchange="onSettlementChange()">
                     Cash Refund
                 </label>
                 <label>
-                    <input type="radio" name="settlement_type" value="NONE">
+                    <input type="radio" name="settlement_type" value="NONE" onchange="onSettlementChange()">
                     No Settlement (Full Exchange)
                 </label>
             </div>
         </div>
 
-        <!-- ✅ NEW: Invoice selector shown only for DAY_BILL -->
+        <!-- ✅ Invoice selector shown only for DAY_BILL -->
         <div id="dayBillInvoiceBox" style="display:none; margin-top:15px; padding:15px; background:#f8f0ff; border:2px solid #6f42c1; border-radius:8px; position:relative;">
             <label style="font-weight:600; color:#6f42c1; display:block; margin-bottom:6px;">
                 🧾 Select Invoice to Deduct Credit From *
             </label>
             <input type="text" id="invoiceSearchInput" placeholder="Type invoice no, customer name or code..." autocomplete="off"
-                style="width:100%; padding:10px 12px; border:2px solid #6f42c1; border-radius:8px;">
+                   style="width:100%; padding:10px 12px; border:2px solid #6f42c1; border-radius:8px;">
             <div id="invoiceSearchResults" style="display:none; position:absolute; left:15px; right:15px; top:100%; background:white; border:2px solid #6f42c1; border-radius:8px; max-height:260px; overflow-y:auto; z-index:1000;"></div>
             <input type="hidden" name="deduct_invoice_id" id="deductInvoiceId" value="">
             <input type="hidden" name="deduct_invoice_no" id="deductInvoiceNo" value="">
@@ -516,59 +516,6 @@
         document.getElementById('customerSearch').value = name;
         document.getElementById('customerResults').style.display = 'none';
     }
-    
-    // ============================================================
-    // FORM SUBMIT - POPULATE HIDDEN FIELDS
-    // ============================================================
-    document.getElementById('returnForm').addEventListener('submit', function(e) {
-        // 1. Validate
-        if (!document.getElementById('vehicleSelect').value) {
-            e.preventDefault();
-            alert('Please select a vehicle.');
-            return;
-        }
-        if (!document.getElementById('customerId').value) {
-            e.preventDefault();
-            alert('Please select a customer.');
-            return;
-        }
-        if (returnItems.length === 0) {
-            e.preventDefault();
-            alert('Please add at least one returned item.');
-            return;
-        }
-        
-        // 2. Clear old hidden fields
-        document.querySelectorAll('.hidden-item').forEach(el => el.remove());
-        
-        const form = document.getElementById('returnForm');
-        
-        // Helper function to safely add hidden inputs WITHOUT destroying the form
-        function addHidden(name, value) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            input.value = value;
-            input.className = 'hidden-item';
-            form.appendChild(input); // ✅ appendChild doesn't reset the form
-        }
-        
-        // 3. Add return items
-        returnItems.forEach((item, idx) => {
-            const i = idx + 1;
-            addHidden(`return_product_${i}`, item.id);
-            addHidden(`return_qty_${i}`, item.qty);
-            addHidden(`return_rate_${i}`, item.rate);
-        });
-        
-        // 4. Add exchange items
-        exchangeItems.forEach((item, idx) => {
-            const i = idx + 1;
-            addHidden(`exchange_product_${i}`, item.id);
-            addHidden(`exchange_qty_${i}`, item.qty);
-            addHidden(`exchange_rate_${i}`, item.rate);
-        });
-    });
 
     // ============================================================
     // SETTLEMENT -> SHOW/HIDE INVOICE BOX
@@ -622,14 +569,6 @@
         }, 300);
     });
 
-        // inside returnForm submit handler, after existing validations:
-    const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
-    if (settlementType === 'DAY_BILL' && !document.getElementById('deductInvoiceId').value) {
-        e.preventDefault();
-        alert('Please select an invoice to deduct the credit from.');
-        return;
-    }
-
     function selectDeductInvoice(id, invoiceNo, customer, outstanding) {
         document.getElementById('deductInvoiceId').value = id;
         document.getElementById('deductInvoiceNo').value = invoiceNo;
@@ -648,13 +587,70 @@
         }
     });
 
+    // ============================================================
+    // FORM SUBMIT - VALIDATION & HIDDEN FIELDS
+    // ============================================================
+    document.getElementById('returnForm').addEventListener('submit', function(e) {
+        // 1. Basic validations
+        if (!document.getElementById('vehicleSelect').value) {
+            e.preventDefault();
+            alert('Please select a vehicle.');
+            return;
+        }
+        if (!document.getElementById('customerId').value) {
+            e.preventDefault();
+            alert('Please select a customer.');
+            return;
+        }
+        if (returnItems.length === 0) {
+            e.preventDefault();
+            alert('Please add at least one returned item.');
+            return;
+        }
+
+        // ✅ 2. Validate DAY_BILL invoice selection
+        const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
+        if (settlementType === 'DAY_BILL' && !document.getElementById('deductInvoiceId').value) {
+            e.preventDefault();
+            alert('Please select an invoice to deduct the credit from.');
+            return;
+        }
+        
+        // 3. Clear old hidden fields
+        document.querySelectorAll('.hidden-item').forEach(el => el.remove());
+        
+        const form = document.getElementById('returnForm');
+        
+        function addHidden(name, value) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            input.className = 'hidden-item';
+            form.appendChild(input);
+        }
+        
+        // 4. Add return items
+        returnItems.forEach((item, idx) => {
+            const i = idx + 1;
+            addHidden(`return_product_${i}`, item.id);
+            addHidden(`return_qty_${i}`, item.qty);
+            addHidden(`return_rate_${i}`, item.rate);
+        });
+        
+        // 5. Add exchange items
+        exchangeItems.forEach((item, idx) => {
+            const i = idx + 1;
+            addHidden(`exchange_product_${i}`, item.id);
+            addHidden(`exchange_qty_${i}`, item.qty);
+            addHidden(`exchange_rate_${i}`, item.rate);
+        });
+    });
+
     // Initialize on load
     document.addEventListener('DOMContentLoaded', function() {
         onSettlementChange();
     });
-
-
-
 </script>
 
 {% endblock %}

@@ -7596,7 +7596,6 @@ def create_sales_return(request):
                         pass
 
                 # ===== CHECK RETURN WINDOW =====
-                
                 if original_invoice:
                     settings_obj = SystemSettings.get_settings()
                     days_diff = (return_date - original_invoice.date).days
@@ -7606,7 +7605,7 @@ def create_sales_return(request):
                             f'❌ Return window expired. This invoice is {days_diff} days old. '
                             f'Maximum allowed: {settings_obj.return_window_days} days.'
                         )
-                        return redirect('/sales-return/')     
+                        return redirect('/sales-return/')
                 
                 # ===== CREATE RETURN DOC =====
                 return_doc = SalesReturn.objects.create(
@@ -7625,7 +7624,6 @@ def create_sales_return(request):
                     created_by=request.user,
                 )
                 
-                # ===== PROCESS RETURNED ITEMS =====
                 # ===== PROCESS RETURNED ITEMS =====
                 return_value = Decimal('0')
                 for i in range(1, MAX_ITEMS + 1):
@@ -7655,7 +7653,6 @@ def create_sales_return(request):
                     
                     # ===== STOCK HANDLING =====
                     if return_type == 'GOOD':
-                        # Good Return → add back to vehicle
                         vehicle_stock, _ = VehicleStock.objects.get_or_create(
                             vehicle=vehicle, product=product
                         )
@@ -7663,7 +7660,6 @@ def create_sales_return(request):
                         vehicle_stock.save()
                         logger.info(f"GOOD RETURN: +{qty} {product.name} → {vehicle.vehicle_number}")
                     else:
-                        # Bad Return → log the loss
                         BadStockLog.objects.create(
                             return_doc=return_doc,
                             product=product,
@@ -7702,7 +7698,7 @@ def create_sales_return(request):
                         total=total,
                     )
                     
-                    # Exchange items ALWAYS deduct from vehicle stock (they're a sale)
+                    # Exchange items ALWAYS deduct from vehicle stock
                     vehicle_stock = VehicleStock.objects.filter(vehicle=vehicle, product=product).first()
                     if not vehicle_stock or vehicle_stock.quantity < qty:
                         messages.error(request, f'❌ Not enough stock on {vehicle.vehicle_number} for {product.name} (exchange)')
@@ -7754,22 +7750,25 @@ def create_sales_return(request):
                         for bill in outstanding_bills:
                             if remaining <= 0:
                                 break
-                            bill_paid = bill.payments.exclude(type='Credit').aggregate(
+                            bill_paid = bill.payments.filter(is_reversed=False).exclude(type='Credit').aggregate(
                                 t=Sum('amount'))['t'] or Decimal('0')
-                            bill_outstanding = bill.net_total - bill_paid
+                            bill_outstanding = (bill.net_total or Decimal('0')) - bill_paid
                             
                             if bill_outstanding > 0:
                                 apply_amt = min(remaining, bill_outstanding)
                                 Payment.objects.create(
                                     bill=bill,
-                                    type='Cash',  # Will show as a cash-like adjustment
-                                    amount=apply_amt
+                                    type='Cash',
+                                    amount=apply_amt,
+                                    payment_date=return_date,
                                 )
                                 remaining -= apply_amt
                                 applied_amount += apply_amt
+                                if (bill_paid + apply_amt) >= (bill.net_total or Decimal('0')):
+                                    bill.status = 'COMPLETED'
+                                    bill.save()
                                 logger.info(f"Applied Rs {apply_amt} to bill {bill.invoice_no}")
                         
-                        # If still remaining, create a general credit note (future enhancement)
                         if remaining > 0:
                             logger.warning(f"Unapplied credit: Rs {remaining} for customer {customer.name}")
                     
@@ -7779,11 +7778,11 @@ def create_sales_return(request):
                         if deduct_invoice_id and deduct_invoice_id.isdigit():
                             target_bill = SalesBill.objects.filter(id=int(deduct_invoice_id)).first()
                             if target_bill:
-                                paid = target_bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+                                paid = target_bill.payments.filter(is_reversed=False).exclude(type='Credit').aggregate(
+                                    t=Sum('amount'))['t'] or Decimal('0')
                                 bill_outstanding = (target_bill.net_total or Decimal('0')) - paid
                                 if bill_outstanding > 0:
                                     apply_amt = min(net_credit, bill_outstanding)
-                                    # Record as an adjustment payment (Cash type so it counts as paid)
                                     Payment.objects.create(
                                         bill=target_bill,
                                         type='Cash',
@@ -7791,9 +7790,8 @@ def create_sales_return(request):
                                         payment_date=return_date,
                                     )
                                     applied_amount = apply_amt
-                                    # Update bill status if fully settled
                                     new_paid = paid + apply_amt
-                                    if new_paid >= target_bill.net_total:
+                                    if new_paid >= (target_bill.net_total or Decimal('0')):
                                         target_bill.status = 'COMPLETED'
                                         target_bill.save()
                                     logger.info(f"Applied Rs {apply_amt} to selected invoice {target_bill.invoice_no}")
@@ -7806,7 +7804,6 @@ def create_sales_return(request):
                     
                     elif settlement_type == 'CASH':
                         cash_refunded = net_credit
-                        # Optionally create an Expense record for cash out
                         try:
                             Expense.objects.create(
                                 date=return_date,
@@ -7832,7 +7829,7 @@ def create_sales_return(request):
                     pass
                 
                 messages.success(
-                    request, 
+                    request,
                     f'✅ Return {return_doc.return_no} saved! '
                     f'Return: Rs {return_value} | '
                     f'Exchange: Rs {exchange_value} | '
@@ -7853,7 +7850,6 @@ def create_sales_return(request):
     customers = Customer.objects.filter(is_active=True)
     products = Product.objects.filter(is_active=True)
     
-    # Build product list with vehicle stock
     vehicle_stock_dict = {}
     if selected_vehicle:
         try:
@@ -7874,7 +7870,6 @@ def create_sales_return(request):
             'vehicle_stock': vehicle_stock_dict.get(p.id, 0),
         })
     
-    # Auto-generate return number
     next_return_no = generate_return_no()
     
     context = {
