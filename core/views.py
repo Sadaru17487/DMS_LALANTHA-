@@ -9302,6 +9302,11 @@ def daily_sales_summary(request):
     total_credit_collections = Decimal('0')
 
     for p in payments:
+        if p.type in ('Return Adjustment', 'ReturnAdj'):
+            # Optional: collect separately if you want to display
+            # return_adjustments_list.append(p)
+            continue
+
         if p.bill.date == target_date:
             if p.type == 'Cash':
                 complete_sales_list.append(p)
