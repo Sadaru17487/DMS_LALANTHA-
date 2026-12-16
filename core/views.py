@@ -8121,7 +8121,7 @@ def delete_sales_return(request, return_id):
         try:
             with transaction.atomic():
                 # Reverse stock for GOOD returns
-                for item in return_doc.salesreturnitem_set.all():
+                for item in SalesReturnItem.objects.filter(return_doc=return_doc):
                     if return_doc.return_type == 'GOOD':
                         vs = VehicleStock.objects.filter(
                             vehicle=return_doc.vehicle, product=item.product
@@ -8132,8 +8132,8 @@ def delete_sales_return(request, return_id):
                                 vs.quantity = 0
                             vs.save()
 
-                # Reverse stock for exchange items (they were deducted, add back)
-                for ex in return_doc.salesreturnexchangeitem_set.all():
+                # Reverse stock for exchange items (add back)
+                for ex in SalesReturnExchangeItem.objects.filter(return_doc=return_doc):
                     vs, created = VehicleStock.objects.get_or_create(
                         vehicle=return_doc.vehicle, product=ex.product
                     )
