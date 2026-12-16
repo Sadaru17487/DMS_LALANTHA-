@@ -344,7 +344,7 @@ class Payment(models.Model):
         ('Cheque', 'Cheque'),
     ]
     bill = models.ForeignKey(SalesBill, on_delete=models.CASCADE, related_name='payments')
-    type = models.CharField(max_length=10, choices=PAYMENT_TYPES)
+    type = models.CharField(max_length=100000, choices=PAYMENT_TYPES)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
 
     payment_date = models.DateField(null=True, blank=True) 
@@ -1277,7 +1277,7 @@ class SalesReturn(models.Model):
     ]
     
     # ===== REFERENCE =====
-    return_no = models.CharField(max_length=50, unique=True, help_text="Auto-generated return number")
+    return_no = models.CharField(max_length=500, unique=True, help_text="Auto-generated return number")
     date = models.DateField(default=date.today)
     
     # ===== WHO =====
