@@ -8121,7 +8121,7 @@ def delete_sales_return(request, return_id):
         try:
             with transaction.atomic():
                 # Reverse stock for GOOD returns
-                for item in return_doc.items.all():
+                for item in return_doc.salesreturnitem_set.all():
                     if return_doc.return_type == 'GOOD':
                         vs = VehicleStock.objects.filter(
                             vehicle=return_doc.vehicle, product=item.product
@@ -8132,8 +8132,8 @@ def delete_sales_return(request, return_id):
                                 vs.quantity = 0
                             vs.save()
 
-                # Reverse stock for exchange items (they were deducted, so add back)
-                for ex in return_doc.exchange_items.all():
+                # Reverse stock for exchange items (they were deducted, add back)
+                for ex in return_doc.salesreturnexchangeitem_set.all():
                     vs, created = VehicleStock.objects.get_or_create(
                         vehicle=return_doc.vehicle, product=ex.product
                     )
@@ -8142,11 +8142,9 @@ def delete_sales_return(request, return_id):
 
                 # Reverse any applied payments created by this return
                 if return_doc.applied_amount and return_doc.applied_amount > 0:
-                    # Find matching payment(s) on the target bill created with return date
-                    # (best effort: reverse the most recent matching Cash payment for this amount)
                     payments = Payment.objects.filter(
                         bill__shop_code=return_doc.shop_code,
-                        type='Cash',
+                        type__in=['Return Adjustment', 'ReturnAdj', 'Cash'],
                         amount=return_doc.applied_amount,
                         payment_date=return_doc.date,
                     ).order_by('-id')[:1]
