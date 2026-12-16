@@ -734,62 +734,73 @@ def sales_detail(request, bill_id):
     
     bill = get_object_or_404(SalesBill, id=bill_id)
     items = bill.items.all().select_related('product')
-    payments = bill.payments.all()
-    
-    # Get status
-    if payments.exists():
-        payment_types = [p.type for p in payments]
-        if 'Credit' in payment_types and 'Cash' not in payment_types and 'Cheque' not in payment_types:
+
+    # --- Payments ---
+    all_payments = list(bill.payments.all())
+
+    # Separate return deductions from normal payments
+    return_adjustments = [p for p in all_payments if p.type == 'Return Adjustment']
+    normal_payments = [p for p in all_payments if p.type != 'Return Adjustment']
+
+    # Normal payments (excluding Credit placeholder and Return Adjustment)
+    total_paid = bill.payments.exclude(
+        type__in=['Credit', 'Return Adjustment']
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+    # Return adjustments applied to this bill
+    return_deduction = bill.payments.filter(
+        type='Return Adjustment'
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+    # Effective paid = normal payments + return deductions
+    effective_paid = total_paid + return_deduction
+
+    outstanding = (bill.net_total or Decimal('0')) - effective_paid
+
+    # --- Status ---
+    if effective_paid >= (bill.net_total or Decimal('0')):
+        status = 'COMPLETE'
+    elif effective_paid > 0 or return_deduction > 0:
+        status = 'CREDIT' if (bill.net_total or Decimal('0')) - effective_paid > 0 else 'COMPLETE'
+        # Keep consistent with list: anything with remaining balance is CREDIT
+        if outstanding > Decimal('0.01'):
             status = 'CREDIT'
-        elif 'Cash' in payment_types or 'Cheque' in payment_types:
+        else:
             status = 'COMPLETE'
+    else:
+        # No effective payments
+        if any(p.type == 'Credit' for p in all_payments):
+            status = 'CREDIT'
         else:
             status = 'PENDING'
-    else:
-        status = 'PENDING'
 
-    # Calculate total paid EXCLUDING the initial "Credit" amount
-    total_paid = bill.payments.exclude(type='Credit').aggregate(
-        total=Sum('amount')
-    )['total'] or Decimal('0')
-    
-    outstanding = bill.net_total - total_paid
-
-    # ✅ NEW: Calculate Total Discount (Item discounts + Bill discount)
-    # 1. Bill-level discount
+    # --- Discounts ---
     bill_discount = bill.bill_discount_amount or Decimal('0')
-    
-    # 2. Item-level discounts
-    # Calculate the gross total before item discounts
     gross_items_total = Decimal('0')
     item_discount_total = Decimal('0')
-    
+
     for item in items:
-        # Original line total before item discount
         line_gross = item.quantity * item.rate
         gross_items_total += line_gross
-        
-        # Actual saved total (after item discount)
         line_net = item.total
-        
-        # Difference is the item discount
         if line_gross > line_net:
             item_discount_total += (line_gross - line_net)
 
-    # Combine both
     total_discount = item_discount_total + bill_discount
 
-    
     context = {
         'bill': bill,
         'items': items,
-        'payments': payments,
+        'payments': normal_payments,          # Only real payments in the Payments table
+        'return_adjustments': return_adjustments,
         'status': status,
         'total_paid': total_paid,
+        'return_deduction': return_deduction,
+        'effective_paid': effective_paid,
         'outstanding': outstanding,
         'total_discount': total_discount,
     }
-    
+
     return render(request, 'core/sales_detail.html', context)
 
 
@@ -7758,7 +7769,7 @@ def create_sales_return(request):
                                 apply_amt = min(remaining, bill_outstanding)
                                 Payment.objects.create(
                                     bill=bill,
-                                    type='Cash',
+                                    type='Return Adjustment',
                                     amount=apply_amt,
                                     payment_date=return_date,
                                 )
@@ -7785,7 +7796,7 @@ def create_sales_return(request):
                                     apply_amt = min(net_credit, bill_outstanding)
                                     Payment.objects.create(
                                         bill=target_bill,
-                                        type='Cash',
+                                        type='Return Adjustment',
                                         amount=apply_amt,
                                         payment_date=return_date,
                                     )

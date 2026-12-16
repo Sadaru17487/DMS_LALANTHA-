@@ -172,22 +172,38 @@
                 </tr>
                 {% endfor %}
             </tbody>
-            <tfoot>
-                <tr style="background:#f8f9fc; font-weight:700;">
-                    <td colspan="4" style="padding:15px; text-align:right;">Total Paid:</td>
-                    <td style="padding:15px; text-align:right; color:#28a745; font-size:16px;">
-                        Rs {{ total_paid|floatformat:2 }}
-                    </td>
-                </tr>
-                {% if outstanding > 0 %}
-                <tr style="background:#fff3cd; font-weight:700;">
-                    <td colspan="4" style="padding:15px; text-align:right; color:#856404;">Outstanding Balance:</td>
-                    <td style="padding:15px; text-align:right; color:#dc3545; font-size:16px;">
-                        Rs {{ outstanding|floatformat:2 }}
-                    </td>
-                </tr>
-                {% endif %}
-            </tfoot>
+                <tfoot>
+                    <tr style="background:#f8f9fc; font-weight:700;">
+                        <td colspan="4" style="padding:15px; text-align:right;">Total Paid (Cash / Cheque / Online):</td>
+                        <td style="padding:15px; text-align:right; color:#28a745; font-size:16px;">
+                            Rs {{ total_paid|floatformat:2 }}
+                        </td>
+                    </tr>
+
+                    {% if return_deduction > 0 %}
+                    <tr style="background:#f8f0ff; font-weight:700;">
+                        <td colspan="4" style="padding:15px; text-align:right; color:#6f42c1;">Return Deductions Applied:</td>
+                        <td style="padding:15px; text-align:right; color:#6f42c1; font-size:16px;">
+                            - Rs {{ return_deduction|floatformat:2 }}
+                        </td>
+                    </tr>
+                    <tr style="background:#f8f9fc; font-weight:700;">
+                        <td colspan="4" style="padding:15px; text-align:right;">Effective Paid Total:</td>
+                        <td style="padding:15px; text-align:right; color:#28a745; font-size:16px;">
+                            Rs {{ effective_paid|floatformat:2 }}
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                    {% if outstanding > 0 %}
+                    <tr style="background:#fff3cd; font-weight:700;">
+                        <td colspan="4" style="padding:15px; text-align:right; color:#856404;">Outstanding Balance:</td>
+                        <td style="padding:15px; text-align:right; color:#dc3545; font-size:16px;">
+                            Rs {{ outstanding|floatformat:2 }}
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tfoot>
         </table>
     </div>
 
