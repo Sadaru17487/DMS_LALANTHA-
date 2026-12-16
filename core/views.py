@@ -743,13 +743,14 @@ def sales_detail(request, bill_id):
     normal_payments = [p for p in all_payments if p.type != 'Return Adjustment']
 
     # Normal payments (excluding Credit placeholder and Return Adjustment)
-    total_paid = bill.payments.exclude(
-        type__in=['Credit', 'Return Adjustment']
+    total_paid = bill.payments.filter(is_reversed=False).exclude(
+        type__in=['Credit', 'Return Adjustment', 'ReturnAdj']
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
     # Return adjustments applied to this bill
     return_deduction = bill.payments.filter(
-        type='Return Adjustment'
+        is_reversed=False,
+        type__in=['Return Adjustment', 'ReturnAdj']
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
     # Effective paid = normal payments + return deductions
@@ -757,22 +758,13 @@ def sales_detail(request, bill_id):
 
     outstanding = (bill.net_total or Decimal('0')) - effective_paid
 
-    # --- Status ---
+    # --- Status (based on effective paid) ---
     if effective_paid >= (bill.net_total or Decimal('0')):
         status = 'COMPLETE'
-    elif effective_paid > 0 or return_deduction > 0:
-        status = 'CREDIT' if (bill.net_total or Decimal('0')) - effective_paid > 0 else 'COMPLETE'
-        # Keep consistent with list: anything with remaining balance is CREDIT
-        if outstanding > Decimal('0.01'):
-            status = 'CREDIT'
-        else:
-            status = 'COMPLETE'
+    elif effective_paid > 0:
+        status = 'CREDIT'
     else:
-        # No effective payments
-        if any(p.type == 'Credit' for p in all_payments):
-            status = 'CREDIT'
-        else:
-            status = 'PENDING'
+        status = 'CREDIT' if any(p.type == 'Credit' for p in all_payments) else 'PENDING'
 
     # --- Discounts ---
     bill_discount = bill.bill_discount_amount or Decimal('0')
@@ -8148,9 +8140,23 @@ def delete_sales_return(request, return_id):
                         amount=return_doc.applied_amount,
                         payment_date=return_doc.date,
                     ).order_by('-id')[:1]
+
                     for p in payments:
                         p.is_reversed = True
                         p.save()
+
+                        bill = p.bill
+                        if bill:
+                            effective_paid = bill.payments.filter(
+                                is_reversed=False
+                            ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
+                            if effective_paid >= (bill.net_total or Decimal('0')):
+                                bill.status = 'COMPLETED'
+                            else:
+                                bill.status = 'PENDING'
+                            bill.save()
+                            logger.info(f"Bill {bill.invoice_no} status recalculated after return deletion: {bill.status}")
 
                 return_no = return_doc.return_no
                 return_doc.delete()
