@@ -450,47 +450,57 @@ def credit_list(request):
 @login_required
 @permission_required('create_sales')
 def credit_collection_take(request):
-    """Take credit bills for collection (morning)"""
+    """Take credit bills for collection (morning) — supports multiple bills."""
     if request.method == 'POST':
         rep_id = request.POST.get('rep')
-        bill_ids = request.POST.getlist('bill_ids')
+        bill_ids = request.POST.getlist('bill_ids')          # ✅ gets ALL checked bills
         collection_date = request.POST.get('collection_date', date.today())
-        
+
         if not rep_id:
             messages.error(request, 'Please select a rep.')
             return redirect('core:credit_list')
-        
+
         if not bill_ids:
             messages.error(request, 'Please select at least one bill.')
             return redirect('core:credit_list')
-        
-        rep = get_object_or_404(Employee, id=rep_id)
-        
+
+        try:
+            rep = get_object_or_404(Employee, id=rep_id)
+        except (ValueError, Employee.DoesNotExist):
+            messages.error(request, 'Invalid rep selected.')
+            return redirect('core:credit_list')
+
         taken_count = 0
-        for bill_id in bill_ids:
-            bill = get_object_or_404(SalesBill, id=bill_id)
-            
-            collection, created = CreditCollection.objects.get_or_create(
-            sales_bill=bill,
-            defaults={
-                'rep': rep,
-                'date_taken': collection_date,
-                'status': 'TAKEN',
-                'collection_amount': bill.net_total,   # ✅ expected amount
-            }
-        )
-        if not created:
-            collection.rep = rep
-            collection.date_taken = collection_date
-            collection.status = 'TAKEN'
-            if not collection.collection_amount:
-                collection.collection_amount = bill.net_total
-            collection.save()
-            taken_count += 1
-        
-        messages.success(request, f'Successfully taken {taken_count} credit bill(s) for collection.')
+        with transaction.atomic():
+            for bill_id in bill_ids:
+                try:
+                    bill = SalesBill.objects.get(id=int(bill_id))
+                except (ValueError, SalesBill.DoesNotExist):
+                    continue
+
+                collection, created = CreditCollection.objects.get_or_create(
+                    sales_bill=bill,
+                    defaults={
+                        'rep': rep,
+                        'date_taken': collection_date,
+                        'status': 'TAKEN',
+                        'collection_amount': bill.net_total,
+                    }
+                )
+
+                if not created:
+                    collection.rep = rep
+                    collection.date_taken = collection_date
+                    collection.status = 'TAKEN'
+                    if not collection.collection_amount:
+                        collection.collection_amount = bill.net_total
+                    collection.save()
+
+                taken_count += 1
+
+        messages.success(request, f'✅ Successfully taken {taken_count} credit bill(s) for collection.')
         return redirect('core:credit_list')
-    
+
     return redirect('core:credit_list')
 
 

@@ -515,7 +515,9 @@ function clearBillSelection() {
 // TAKE FOR COLLECTION FORM SUBMISSION
 // ============================================================
 document.getElementById('takeForm').addEventListener('submit', function(e) {
-    // Remove previously injected hidden inputs
+    // ✅ Re-sync from DOM checkboxes to ensure ALL checked bills are included
+    updateMultiTotals();
+
     this.querySelectorAll('.dynamic-bill-input').forEach(el => el.remove());
 
     if (selectedBills.length === 0) {
@@ -524,7 +526,6 @@ document.getElementById('takeForm').addEventListener('submit', function(e) {
         return;
     }
 
-    // Inject hidden inputs so Django can read them
     selectedBills.forEach(b => {
         const input = document.createElement('input');
         input.type = 'hidden';
