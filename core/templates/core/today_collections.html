@@ -147,9 +147,10 @@
                                         '{{ c.sales_bill.invoice_no|escapejs }}',
                                         {% if c.collection_amount and c.collection_amount > 0 %}{{ c.collection_amount|floatformat:2 }}{% else %}{{ c.sales_bill.net_total|floatformat:2 }}{% endif %},
                                         {{ c.sales_bill.vehicle.id|default:'null' }}
-                                    )"
+                                    )">
                                 ✅ Collected
                             </button>
+                            
                             <button type="button" class="btn-mark-not-collected"
                                     onclick="openNotCollectedModal({{ c.id }}, '{{ c.sales_bill.invoice_no|escapejs }}')">
                                 ❌ Not

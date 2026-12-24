@@ -504,28 +504,28 @@ def credit_collection_return(request):
     """
     if request.method != 'POST':
         return redirect('/credit-list/')
-    
+
     # Where to go back to
     next_url = request.POST.get('next', '') or request.META.get('HTTP_REFERER', '')
     if not next_url or ('today-collections' not in next_url and 'credit-list' not in next_url):
         next_url = '/today-collections/'
-    
+
     collection_id = (request.POST.get('collection_id') or '').strip()
     action = (request.POST.get('action') or '').strip()
-    
+
     # ===== VALIDATE ID =====
     if not collection_id or not collection_id.isdigit():
         messages.error(request, f'❌ Invalid collection ID received: "{collection_id}"')
         return redirect(next_url)
-    
+
     try:
         collection = CreditCollection.objects.select_related('sales_bill').get(id=int(collection_id))
     except CreditCollection.DoesNotExist:
         messages.error(request, '❌ Collection record not found.')
         return redirect(next_url)
-    
+
     bill = collection.sales_bill
-    
+
     # ================================================================
     # NOT COLLECTED
     # ================================================================
@@ -537,14 +537,14 @@ def credit_collection_return(request):
         if not reason:
             messages.error(request, '❌ Please select a reason.')
             return redirect(next_url)
-        
+
         collection.status = 'NOT_COLLECTED'
         collection.not_collected_reason = reason
         collection.save()
-        
+
         messages.warning(request, f'⚠️ Bill {bill.invoice_no} marked as NOT COLLECTED (Reason: {reason}).')
         return redirect(next_url)
-    
+
     # ================================================================
     # COLLECTED (with payment)
     # ================================================================
@@ -555,13 +555,13 @@ def credit_collection_return(request):
         except Exception:
             messages.error(request, '❌ Invalid amount.')
             return redirect(next_url)
-        
+
         if amount <= 0:
             messages.error(request, '❌ Amount must be greater than zero.')
             return redirect(next_url)
-        
+
         payment_method = (request.POST.get('payment_method') or 'Cash').strip()
-        
+
         # ---- Vehicle ----
         collected_vehicle = None
         v_id = (request.POST.get('collected_by_vehicle') or '').strip()
@@ -570,7 +570,7 @@ def credit_collection_return(request):
                 collected_vehicle = Vehicle.objects.get(id=int(v_id))
             except Vehicle.DoesNotExist:
                 pass
-        
+
         with transaction.atomic():
             # ---- Create Payment ----
             Payment.objects.create(
@@ -579,7 +579,7 @@ def credit_collection_return(request):
                 amount=amount,
                 collected_by_vehicle=collected_vehicle,
             )
-            
+
             # ---- If Cheque, create Cheque record ----
             if payment_method == 'Cheque':
                 cheque_no = (request.POST.get('cheque_no') or '').strip()
@@ -601,41 +601,47 @@ def credit_collection_return(request):
                         )
                     except Exception as e:
                         logger.warning(f"Cheque create failed: {e}")
-            
-            # ---- Update CreditCollection ----
-            collection.status = 'COLLECTED'
+
+            # ---- Update collection fields (status decided below) ----
             collection.date_collected = date.today()
             collection.collected_by = request.user
             collection.collection_amount = amount
             collection.payment_method = payment_method
-            collection.save()
-            
-            # ---- Compute outstanding ----
-            paid_total = bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
+            # ---- Compute outstanding (exclude reversed payments) ----
+            paid_total = bill.payments.filter(
+                is_reversed=False
+            ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
             outstanding = (bill.net_total or Decimal('0')) - paid_total
-            
+
             if outstanding <= Decimal('0.01'):
                 # Fully paid → clear from credit list
+                collection.status = 'COLLECTED'
+                collection.not_collected_reason = None
+                collection.save()
+
                 bill.status = 'COMPLETED'
                 bill.save()
+
                 messages.success(
                     request,
                     f'✅ Bill {bill.invoice_no} FULLY PAID — cleared from Credit List.'
                 )
             else:
-                # Partial → stays in credit list
+                # Partial → stays in Credit List, reset status so it can be re-taken later
+                collection.status = 'PENDING'
+                collection.not_collected_reason = None
+                collection.save()
+
                 messages.success(
                     request,
                     f'✅ Part payment Rs {amount:.2f} recorded for {bill.invoice_no}. '
                     f'Remaining: Rs {outstanding:.2f} — bill stays in Credit List.'
                 )
-                
-                collection.status = 'NOT_COLLECTED'
-                collection.not_collected_reason = reason
-                collection.save()
-        
+
         return redirect(next_url)
-    
+
     # ================================================================
     else:
         messages.error(request, f'❌ Unknown action: "{action}"')
