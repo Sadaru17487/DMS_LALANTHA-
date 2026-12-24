@@ -471,19 +471,21 @@ def credit_collection_take(request):
             bill = get_object_or_404(SalesBill, id=bill_id)
             
             collection, created = CreditCollection.objects.get_or_create(
-                sales_bill=bill,
-                defaults={
-                    'rep': rep,
-                    'date_taken': collection_date,
-                    'status': 'TAKEN',
-                }
-            )
-            
-            if not created:
-                collection.rep = rep
-                collection.date_taken = collection_date
-                collection.status = 'TAKEN'
-                collection.save()
+            sales_bill=bill,
+            defaults={
+                'rep': rep,
+                'date_taken': collection_date,
+                'status': 'TAKEN',
+                'collection_amount': bill.net_total,   # ✅ expected amount
+            }
+        )
+        if not created:
+            collection.rep = rep
+            collection.date_taken = collection_date
+            collection.status = 'TAKEN'
+            if not collection.collection_amount:
+                collection.collection_amount = bill.net_total
+            collection.save()
             taken_count += 1
         
         messages.success(request, f'Successfully taken {taken_count} credit bill(s) for collection.')
@@ -6126,42 +6128,32 @@ def inventory_by_location_report(request):
 @login_required
 @permission_required('view_reports')
 def vehicle_loading_history_report(request):
-    from datetime import date, datetime
-    from decimal import Decimal
-    from django.db.models import Sum
-    from openpyxl import Workbook
-    from openpyxl.styles import Font
-    from django.http import HttpResponse
 
     today = date.today()
-    start_date = request.GET.get('start_date', today.strftime('%Y-%m-%d'))
-    end_date = request.GET.get('end_date', today.strftime('%Y-%m-%d'))
-    vehicle_id = request.GET.get('vehicle', '')
+    start_date_str = request.GET.get('start_date', '')
+    end_date_str = request.GET.get('end_date', '')
 
     try:
-        start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
-        end_date_obj = datetime.strptime(end_date, '%Y-%m-%d').date()
+        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else today
+        end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else today
     except ValueError:
-        start_date_obj = today
-        end_date_obj = today
+        start_date = end_date = today
 
-    # Safe query: handle empty table gracefully
-    try:
-        loads = VehicleLoad.objects.filter(
-            loaded_at__date__gte=start_date_obj,
-            loaded_at__date__lte=end_date_obj
-        ).select_related('vehicle', 'product')
-        
-        if vehicle_id and vehicle_id.isdigit():
-            loads = loads.filter(vehicle_id=int(vehicle_id))
-        
-        total_loads = loads.count()
-        total_quantity = loads.aggregate(total=Sum('quantity'))['total'] or Decimal('0')
-    except Exception as e:
-        # If the table doesn't exist, we'll just return empty
-        loads = []
-        total_loads = 0
-        total_quantity = Decimal('0')
+    # ✅ Filter on loaded_at date range (inclusive)
+    loads = VehicleLoad.objects.select_related('vehicle', 'product').filter(
+        loaded_at__date__gte=start_date,
+        loaded_at__date__lte=end_date,
+    )
+
+    vehicle_id = request.GET.get('vehicle', '')
+    if vehicle_id and vehicle_id.isdigit():
+        loads = loads.filter(vehicle_id=int(vehicle_id))
+
+    loads = loads.order_by('-loaded_at')
+
+    # ✅ Totals
+    total_loads = loads.count()
+    total_quantity = loads.aggregate(total=Sum('quantity'))['total'] or Decimal('0')
 
     # Excel export
     if request.GET.get('export') == 'xlsx':
@@ -6193,9 +6185,12 @@ def vehicle_loading_history_report(request):
         return response
 
     vehicles = Vehicle.objects.filter(is_active=True)
+
     context = {
-        'start_date': start_date,
-        'end_date': end_date,
+        'start_date': start_date.strftime('%Y-%m-%d'),
+        'end_date': end_date.strftime('%Y-%m-%d'),
+        'start_date_obj': start_date,   # ✅ used by template date badge
+        'end_date_obj': end_date,       # ✅ used by template date badge
         'loads': loads,
         'total_loads': total_loads,
         'total_quantity': total_quantity,
@@ -8079,27 +8074,40 @@ def sales_return_print(request, return_id):
 
 @login_required
 def invoice_search_api(request):
-    """Search outstanding invoices for DAY_BILL deduction."""
+    """Search ALL invoices (credit + complete) for DAY_BILL deduction."""
     q = request.GET.get('q', '').strip()
     if len(q) < 2:
         return JsonResponse({'invoices': []})
 
+    # ✅ Include all non-cancelled bills (Credit + Complete)
     bills = SalesBill.objects.filter(
-        Q(invoice_no__icontains=q) | Q(shop_name__icontains=q) | Q(shop_code__icontains=q)
+        Q(invoice_no__icontains=q) |
+        Q(shop_name__icontains=q) |
+        Q(shop_code__icontains=q)
     ).exclude(status='CANCELLED').order_by('-date')[:30]
 
     results = []
     for b in bills:
-        paid = b.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+        paid = b.payments.filter(
+            is_reversed=False
+        ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
         outstanding = (b.net_total or Decimal('0')) - paid
-        if outstanding > Decimal('0.01'):
-            results.append({
-                'id': b.id,
-                'invoice_no': b.invoice_no,
-                'customer': b.shop_name or b.shop_code or 'N/A',
-                'date': b.date.strftime('%Y-%m-%d'),
-                'outstanding': float(outstanding),
-            })
+
+        # Determine status label for display
+        if outstanding <= Decimal('0.01'):
+            bill_status = 'COMPLETE'
+        else:
+            bill_status = 'CREDIT'
+
+        results.append({
+            'id': b.id,
+            'invoice_no': b.invoice_no,
+            'customer': b.shop_name or b.shop_code or 'N/A',
+            'date': b.date.strftime('%Y-%m-%d'),
+            'outstanding': float(outstanding),
+            'bill_status': bill_status,   # ✅ extra info if needed
+            'net_total': float(b.net_total or 0),
+        })
     return JsonResponse({'invoices': results})
 
 

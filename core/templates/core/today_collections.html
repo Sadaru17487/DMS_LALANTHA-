@@ -121,7 +121,11 @@
                 <td>{{ c.sales_bill.shop_name|default:c.sales_bill.shop_code|default:"-" }}</td>
                 <td>{{ c.rep.name|default:"-" }}</td>
                 <td style="text-align:right; font-weight:600;">
-                    Rs {{ c.collection_amount|floatformat:2|default:"0.00" }}
+                    {% if c.collection_amount and c.collection_amount > 0 %}
+                        Rs {{ c.collection_amount|floatformat:2 }}
+                    {% else %}
+                        Rs {{ c.sales_bill.net_total|floatformat:2|default:"0.00" }}
+                    {% endif %}
                 </td>
                 <td>
                     {% if c.status == 'TAKEN' %}
@@ -141,9 +145,9 @@
                                     onclick="openCollectedModal(
                                         {{ c.id }},
                                         '{{ c.sales_bill.invoice_no|escapejs }}',
-                                        {{ c.collection_amount|default:c.sales_bill.net_total|floatformat:2 }},
+                                        {% if c.collection_amount and c.collection_amount > 0 %}{{ c.collection_amount|floatformat:2 }}{% else %}{{ c.sales_bill.net_total|floatformat:2 }}{% endif %},
                                         {{ c.sales_bill.vehicle.id|default:'null' }}
-                                    )">
+                                    )"
                                 ✅ Collected
                             </button>
                             <button type="button" class="btn-mark-not-collected"

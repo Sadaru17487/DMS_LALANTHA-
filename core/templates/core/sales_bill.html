@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load humanize %}
 {% load static %}
 
 {% block title %}New Sale - LALANTHA DISTRIBUTORS{% endblock %}
@@ -849,7 +850,14 @@
     function removeFromCart(index) { cart.splice(index, 1); renderCart(); }
 
     function updateCartItem(index, field, value) {
-        if (field === 'qty') cart[index].qty = parseFloat(value) || 0;
+        if (field === 'qty') {
+            let q = parseFloat(value) || 0;
+            if (q > 0 && q !== Math.floor(q)) {
+                alert('❌ Quantity cannot contain decimals. Please use whole numbers.');
+                q = Math.round(q);
+            }
+            cart[index].qty = q;
+        }
         else if (field === 'rate') { 
             cart[index].rate = parseFloat(value) || 0; 
             cart[index].price_id = null; 
@@ -932,7 +940,7 @@
                 html += `
                     <tr>
                         <td><strong>${item.name}</strong></td>
-                        <td><input type="number" step="0.01" value="${item.qty}" onchange="updateCartItem(${index}, 'qty', this.value)"></td>
+                        <td><input type="number" step="1" min="1" value="${item.qty}" onchange="updateCartItem(${index}, 'qty', this.value)"></td>
                         <td>${item.rate.toFixed(2)}</td>
                         <td>${sign} Rs ${Math.abs(total).toFixed(2)}</td>
                         <td><button type="button" class="remove-btn" onclick="removeFromCart(${index})">✕</button></td>
