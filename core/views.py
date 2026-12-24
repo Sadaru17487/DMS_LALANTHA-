@@ -587,6 +587,7 @@ def credit_collection_return(request):
                 bill=bill,
                 type=payment_method,
                 amount=amount,
+                payment_date=date.today(),
                 collected_by_vehicle=collected_vehicle,
             )
 
@@ -8854,7 +8855,9 @@ def pay_multiple_bills(request):
                 break # Money ran out
             
             # Calculate this bill's current outstanding
-            current_paid = bill.payments.exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+            current_paid = bill.payments.filter(
+                is_reversed=False
+            ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
             bill_outstanding = bill.net_total - current_paid
             
             if bill_outstanding <= Decimal('0.01'):
@@ -9263,47 +9266,42 @@ def edit_sales_bill(request, bill_id):
 @login_required
 @permission_required('view_reports')
 def daily_sales_summary(request):
-    
     today = date.today()
     selected_date = request.GET.get('date', today.strftime('%Y-%m-%d'))
     vehicle_id = request.GET.get('vehicle', '')
-    
+
     try:
         target_date = datetime.strptime(selected_date, '%Y-%m-%d').date()
     except ValueError:
         target_date = today
         selected_date = target_date.strftime('%Y-%m-%d')
 
-    # Base Querysets
+    # Base queryset: payments that either have payment_date=target_date OR bill.date=target_date
     payments = Payment.objects.filter(
-        Q(payment_date=target_date) | Q(payment_date__isnull=True, bill__date=target_date),
-        is_reversed=False
-    ).select_related('bill', 'bill__vehicle')
-    
+        Q(payment_date=target_date) | Q(bill__date=target_date),
+        is_reversed=False,
+    ).select_related('bill', 'bill__vehicle').distinct()
+
     returns = SalesReturn.objects.filter(date=target_date).select_related('original_invoice', 'vehicle')
     expenses = Expense.objects.filter(date=target_date)
-    
-    # ✅ FIX: Use the 'date' field (the date you selected when entering it), not 'created_at'
     cheques = Cheque.objects.filter(date=target_date).select_related('sales_bill', 'bank')
-    
-    # Apply Vehicle Filter
+
+    # Vehicle filter
     if vehicle_id and vehicle_id.isdigit():
-        # ✅ FIX: Filter payments by the vehicle that COLLECTED the money, not the bill's original vehicle
         payments = payments.filter(
-            Q(collected_by_vehicle_id=int(vehicle_id)) | 
+            Q(collected_by_vehicle_id=int(vehicle_id)) |
             Q(collected_by_vehicle__isnull=True, bill__vehicle_id=int(vehicle_id))
         )
         returns = returns.filter(vehicle_id=int(vehicle_id))
-        expenses = expenses.filter(vehicle_id=int(vehicle_id)) 
+        expenses = expenses.filter(vehicle_id=int(vehicle_id))
         cheques = cheques.filter(sales_bill__vehicle_id=int(vehicle_id))
 
-    # Lists for Tables
-    complete_sales_list = [] 
-    credit_sales_list = []   
-    online_payments_list = [] 
-    credit_collections_list = [] 
+    complete_sales_list = []
+    credit_sales_list = []
+    online_payments_list = []
+    credit_collections_list = []
     cheques_list = []
-    
+
     for c in cheques:
         is_new_sale = c.sales_bill and c.sales_bill.date == target_date
         cheques_list.append({
@@ -9319,36 +9317,49 @@ def daily_sales_summary(request):
     total_complete_sales = Decimal('0')
     total_credit_sales = Decimal('0')
     total_online_payments = Decimal('0')
-    
-    # ✅ NEW: Separate cash and cheque collections
     total_cash_collections = Decimal('0')
     total_cheque_collections = Decimal('0')
     total_credit_collections = Decimal('0')
 
     for p in payments:
         if p.type in ('Return Adjustment', 'ReturnAdj'):
-            # Optional: collect separately if you want to display
-            # return_adjustments_list.append(p)
             continue
 
-        if p.bill.date == target_date:
-            if p.type == 'Cash':
-                complete_sales_list.append(p)
-                total_complete_sales += p.amount
-            elif p.type == 'Credit':
-                credit_sales_list.append(p)
-                total_credit_sales += p.amount
-            elif p.type == 'Online':
-                online_payments_list.append(p)
-                total_online_payments += p.amount
+        bill = p.bill
+        bill_date = bill.date if bill else None
+        payment_date = p.payment_date or (p.created_at.date() if p.created_at else bill_date)
+
+        has_credit_marker = bool(
+            bill and bill.payments.filter(type='Credit', is_reversed=False).exists()
+        )
+
+        # A Credit Collection = Credit bill, non-Credit payment, collected after bill date
+        is_collection = bool(
+            has_credit_marker
+            and p.type != 'Credit'
+            and bill_date and payment_date
+            and payment_date > bill_date
+        )
+
+        if is_collection:
+            if payment_date == target_date:
+                credit_collections_list.append(p)
+                total_credit_collections += p.amount
+                if p.type == 'Cash':
+                    total_cash_collections += p.amount
+                elif p.type == 'Cheque':
+                    total_cheque_collections += p.amount
         else:
-            # Old bills = Credit Collections
-            credit_collections_list.append(p)
-            total_credit_collections += p.amount
-            if p.type == 'Cash':
-                total_cash_collections += p.amount
-            elif p.type == 'Cheque':
-                total_cheque_collections += p.amount
+            if bill_date == target_date:
+                if p.type == 'Cash':
+                    complete_sales_list.append(p)
+                    total_complete_sales += p.amount
+                elif p.type == 'Credit':
+                    credit_sales_list.append(p)
+                    total_credit_sales += p.amount
+                elif p.type == 'Online':
+                    online_payments_list.append(p)
+                    total_online_payments += p.amount
 
     expenses_list = list(expenses)
     total_expenses = sum(e.amount for e in expenses_list)
@@ -9366,7 +9377,6 @@ def daily_sales_summary(request):
     except Exception:
         total_stock_loss = Decimal('0')
 
-    # ✅ FIX: Net Cash = Complete Cash Sales + Cash Credit Collections
     today_net_cash = total_complete_sales + total_cash_collections
 
     settings = SystemSettings.get_settings()
@@ -9378,7 +9388,6 @@ def daily_sales_summary(request):
         'selected_date': selected_date,
         'selected_vehicle': vehicle_id,
         'vehicles': Vehicle.objects.filter(is_active=True),
-        
         'complete_sales_list': complete_sales_list,
         'credit_sales_list': credit_sales_list,
         'credit_collections_list': credit_collections_list,
@@ -9386,16 +9395,12 @@ def daily_sales_summary(request):
         'cheques_list': cheques_list,
         'expenses_list': expenses_list,
         'returns_list': returns_list,
-        
         'total_complete_sales': total_complete_sales,
         'total_credit_sales': total_credit_sales,
         'total_online_payments': total_online_payments,
         'total_credit_collections': total_credit_collections,
-        
-        # ✅ NEW: Pass these to the template
         'total_cash_collections': total_cash_collections,
         'total_cheque_collections': total_cheque_collections,
-        
         'total_expenses': total_expenses,
         'total_returns': total_returns,
         'total_stock_loss': total_stock_loss,
