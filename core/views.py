@@ -581,6 +581,16 @@ def credit_collection_return(request):
             except Vehicle.DoesNotExist:
                 pass
 
+        session_date_str = (request.POST.get('session_date') or '').strip()
+        session_date = None
+        if session_date_str:
+            try:
+                session_date = datetime.strptime(session_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                session_date = None
+
+        effective_date = session_date or collection.date_taken or date.today()
+
         with transaction.atomic():
             # ---- Create Payment ----
             Payment.objects.create(
