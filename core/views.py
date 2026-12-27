@@ -49,7 +49,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from .models import Cheque, Payment, SalesBill, CreditCollection, Expense
 from .models import Product, ProductPrice, Service
-from datetime import timedelta, effective_date
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 import traceback
 import logging
