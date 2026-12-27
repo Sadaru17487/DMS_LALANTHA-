@@ -49,7 +49,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from .models import Cheque, Payment, SalesBill, CreditCollection, Expense
 from .models import Product, ProductPrice, Service
-from datetime import timedelta
+from datetime import timedelta, effective_date
 from decimal import Decimal, InvalidOperation
 import traceback
 import logging
@@ -587,7 +587,7 @@ def credit_collection_return(request):
                 bill=bill,
                 type=payment_method,
                 amount=amount,
-                payment_date=date.today(),
+                payment_date=effective_date,  
                 collected_by_vehicle=collected_vehicle,
             )
 
@@ -604,7 +604,7 @@ def credit_collection_return(request):
                             cheque_no=cheque_no,
                             bank=bank,
                             cheque_date=cd,
-                            date=bill.date,
+                            date=effective_date,
                             amount=amount,
                             sales_bill=bill,
                             customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],

@@ -145,14 +145,15 @@
                                     onclick="openCollectedModal(
                                         {{ c.id }},
                                         '{{ c.sales_bill.invoice_no|escapejs }}',
-                                        {% if c.collection_amount and c.collection_amount > 0 %}{{ c.collection_amount|floatformat:2 }}{% else %}{{ c.sales_bill.net_total|floatformat:2 }}{% endif %},
-                                        {{ c.sales_bill.vehicle.id|default:'null' }}
+                                        {{ c.collection_amount|default:c.sales_bill.net_total|floatformat:2 }},
+                                        {{ c.sales_bill.vehicle.id|default:'null' }},
+                                        '{{ filter_date|date:"Y-m-d" }}'
                                     )">
                                 ✅ Collected
                             </button>
                             
                             <button type="button" class="btn-mark-not-collected"
-                                    onclick="openNotCollectedModal({{ c.id }}, '{{ c.sales_bill.invoice_no|escapejs }}')">
+                                    onclick="openNotCollectedModal({{ c.id }}, '{{ c.sales_bill.invoice_no|escapejs }}', '{{ filter_date|date:"Y-m-d" }}')">
                                 ❌ Not
                             </button>
                         {% endif %}
@@ -181,8 +182,9 @@
 
         <form method="POST" id="colForm" action="/credit-collection/return/" style="margin-top:15px;">
             {% csrf_token %}
-            <input type="hidden" name="next" value="/today-collections/">
+            <input type="hidden" name="next" id="colNext" value="/today-collections/?date={{ selected_date }}&rep={{ selected_rep }}">
             <input type="hidden" name="collection_id" id="colCollectionId">
+            <input type="hidden" name="session_date" id="colSessionDate" value="{{ filter_date|date:'Y-m-d' }}">
             <input type="hidden" name="action" value="collected">
 
             <div style="margin-bottom:15px;">
@@ -257,8 +259,9 @@
         <p>Invoice: <strong id="ncInvoiceNo"></strong></p>
         <form method="POST" action="/credit-collection/return/">
             {% csrf_token %}
-            <input type="hidden" name="next" value="/today-collections/">
+            <input type="hidden" name="next" id="ncNext" value="/today-collections/?date={{ selected_date }}&rep={{ selected_rep }}">
             <input type="hidden" name="collection_id" id="ncCollectionId">
+            <input type="hidden" name="session_date" id="ncSessionDate" value="{{ filter_date|date:'Y-m-d' }}">
             <input type="hidden" name="action" value="not_collected">
             <div style="margin-bottom:15px;">
                 <label style="font-weight:600;">Reason *</label>
@@ -288,15 +291,15 @@
 </div>
 
 <script>
-function openCollectedModal(collectionId, invoiceNo, outstanding, originalVehicleId) {
+function openCollectedModal(collectionId, invoiceNo, outstanding, originalVehicleId, sessionDate) {
     document.getElementById('colCollectionId').value = collectionId;
     document.getElementById('colInvoiceNo').textContent = invoiceNo;
     document.getElementById('colOutstanding').textContent = 'Rs ' + Number(outstanding).toFixed(2);
     document.getElementById('colAmount').value = Number(outstanding).toFixed(2);
     document.getElementById('colMethod').value = 'Cash';
     document.getElementById('colChequeFields').style.display = 'none';
+    if (sessionDate) document.getElementById('colSessionDate').value = sessionDate;
 
-    // Set default vehicle to original invoice's vehicle
     const vSelect = document.querySelector('#colForm select[name="collected_by_vehicle"]');
     if (vSelect && originalVehicleId) vSelect.value = originalVehicleId;
 
@@ -319,9 +322,16 @@ function toggleColCheque() {
     }
 }
 
-function openNotCollectedModal(collectionId, invoiceNo) {
+function openNotCollectedModal(collectionId, invoiceNo, sessionDate) {
     document.getElementById('ncCollectionId').value = collectionId;
     document.getElementById('ncInvoiceNo').textContent = invoiceNo;
+
+    // ✅ Preserve the session date so backend can attribute if needed
+    const sessionField = document.getElementById('ncSessionDate');
+    if (sessionField && sessionDate) {
+        sessionField.value = sessionDate;
+    }
+
     document.getElementById('notCollectedModal').classList.add('show');
 }
 
