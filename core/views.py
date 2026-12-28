@@ -478,13 +478,22 @@ def credit_collection_take(request):
                 except (ValueError, SalesBill.DoesNotExist):
                     continue
 
+                # ✅ Calculate remaining outstanding (exclude Credit placeholder + reversed payments)
+                paid_total = bill.payments.filter(
+                    is_reversed=False
+                ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+
+                outstanding = (bill.net_total or Decimal('0')) - paid_total
+                if outstanding <= Decimal('0.01'):
+                    continue   # fully paid, skip
+
                 collection, created = CreditCollection.objects.get_or_create(
                     sales_bill=bill,
                     defaults={
                         'rep': rep,
                         'date_taken': collection_date,
                         'status': 'TAKEN',
-                        'collection_amount': bill.net_total,
+                        'collection_amount': outstanding,   # ✅ store outstanding, not net_total
                     }
                 )
 
@@ -492,8 +501,8 @@ def credit_collection_take(request):
                     collection.rep = rep
                     collection.date_taken = collection_date
                     collection.status = 'TAKEN'
-                    if not collection.collection_amount:
-                        collection.collection_amount = bill.net_total
+                    collection.collection_amount = outstanding   # ✅ refresh outstanding each time
+                    collection.not_collected_reason = None
                     collection.save()
 
                 taken_count += 1
@@ -515,7 +524,6 @@ def credit_collection_return(request):
     if request.method != 'POST':
         return redirect('/credit-list/')
 
-    # Where to go back to
     next_url = request.POST.get('next', '') or request.META.get('HTTP_REFERER', '')
     if not next_url or ('today-collections' not in next_url and 'credit-list' not in next_url):
         next_url = '/today-collections/'
@@ -523,7 +531,6 @@ def credit_collection_return(request):
     collection_id = (request.POST.get('collection_id') or '').strip()
     action = (request.POST.get('action') or '').strip()
 
-    # ===== VALIDATE ID =====
     if not collection_id or not collection_id.isdigit():
         messages.error(request, f'❌ Invalid collection ID received: "{collection_id}"')
         return redirect(next_url)
@@ -559,18 +566,19 @@ def credit_collection_return(request):
     # COLLECTED (with payment)
     # ================================================================
     elif action == 'collected':
-        # ---- Parse amount ----
         try:
             amount = Decimal((request.POST.get('amount') or '0').strip() or '0')
         except Exception:
             messages.error(request, '❌ Invalid amount.')
             return redirect(next_url)
 
-        if amount <= 0:
+        payment_method = (request.POST.get('payment_method') or 'Cash').strip()
+
+        # Multi Payment can have amount=0 if user only fills sub-amounts,
+        # so only validate amount > 0 for non-Multi.
+        if payment_method != 'Multi' and amount <= 0:
             messages.error(request, '❌ Amount must be greater than zero.')
             return redirect(next_url)
-
-        payment_method = (request.POST.get('payment_method') or 'Cash').strip()
 
         # ---- Vehicle ----
         collected_vehicle = None
@@ -581,6 +589,7 @@ def credit_collection_return(request):
             except Vehicle.DoesNotExist:
                 pass
 
+        # ---- Effective date ----
         session_date_str = (request.POST.get('session_date') or '').strip()
         session_date = None
         if session_date_str:
@@ -591,45 +600,75 @@ def credit_collection_return(request):
 
         effective_date = session_date or collection.date_taken or date.today()
 
+        # ---- Build payment parts ----
+        is_multi = (payment_method == 'Multi')
+        parts = []
+
+        if is_multi:
+            mt1 = (request.POST.get('multi_type1') or 'Cash').strip()
+            ma1 = Decimal((request.POST.get('multi_amount1') or '0').strip() or '0')
+            mt2 = (request.POST.get('multi_type2') or 'Cash').strip()
+            ma2 = Decimal((request.POST.get('multi_amount2') or '0').strip() or '0')
+
+            if ma1 + ma2 <= 0:
+                messages.error(request, '❌ Multi payment amounts must total > 0.')
+                return redirect(next_url)
+
+            if ma1 > 0:
+                parts.append({'type': mt1, 'amount': ma1, 'idx': 1})
+            if ma2 > 0:
+                parts.append({'type': mt2, 'amount': ma2, 'idx': 2})
+
+            amount = ma1 + ma2
+        else:
+            parts.append({'type': payment_method, 'amount': amount, 'idx': None})
+
+        # ============================================================
+        # ATOMIC: create payments, cheque records, update collection/bill
+        # ============================================================
         with transaction.atomic():
-            # ---- Create Payment ----
-            Payment.objects.create(
-                bill=bill,
-                type=payment_method,
-                amount=amount,
-                payment_date=effective_date,  
-                collected_by_vehicle=collected_vehicle,
-            )
+            for part in parts:
+                Payment.objects.create(
+                    bill=bill,
+                    type=part['type'],
+                    amount=part['amount'],
+                    payment_date=effective_date,
+                    collected_by_vehicle=collected_vehicle,
+                )
 
-            # ---- If Cheque, create Cheque record ----
-            if payment_method == 'Cheque':
-                cheque_no = (request.POST.get('cheque_no') or '').strip()
-                cheque_date_s = (request.POST.get('cheque_date') or '').strip()
-                bank_id = (request.POST.get('cheque_bank') or '').strip()
-                if cheque_no and cheque_date_s and bank_id.isdigit():
-                    try:
-                        cd = datetime.strptime(cheque_date_s, '%Y-%m-%d').date()
-                        bank = Bank.objects.get(id=int(bank_id))
-                        Cheque.objects.create(
-                            cheque_no=cheque_no,
-                            bank=bank,
-                            cheque_date=cd,
-                            date=effective_date,
-                            amount=amount,
-                            sales_bill=bill,
-                            customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
-                            status='PENDING',
-                        )
-                    except Exception as e:
-                        logger.warning(f"Cheque create failed: {e}")
+                if part['type'] == 'Cheque':
+                    idx = part['idx']
+                    if idx is not None:
+                        cn = (request.POST.get(f'multi_cheque_no_{idx}') or '').strip()
+                        cd = (request.POST.get(f'multi_cheque_date_{idx}') or '').strip()
+                        bk = (request.POST.get(f'multi_cheque_bank_{idx}') or '').strip()
+                    else:
+                        cn = (request.POST.get('cheque_no') or '').strip()
+                        cd = (request.POST.get('cheque_date') or '').strip()
+                        bk = (request.POST.get('cheque_bank') or '').strip()
 
-            # ---- Update collection fields (status decided below) ----
+                    if cn and cd and bk.isdigit():
+                        try:
+                            Cheque.objects.create(
+                                cheque_no=cn,
+                                bank=Bank.objects.get(id=int(bk)),
+                                cheque_date=datetime.strptime(cd, '%Y-%m-%d').date(),
+                                date=bill.date,
+                                amount=part['amount'],
+                                sales_bill=bill,
+                                customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
+                                status='PENDING',
+                            )
+                        except Exception as e:
+                            logger.warning(f"Cheque create failed: {e}")
+
+            # ---- Update collection fields ----
             collection.date_collected = date.today()
             collection.collected_by = request.user
             collection.collection_amount = amount
             collection.payment_method = payment_method
 
-            # ---- Compute outstanding (exclude reversed payments) ----
+            # ---- Compute outstanding (exclude reversed + Credit) ----
             paid_total = bill.payments.filter(
                 is_reversed=False
             ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
@@ -650,23 +689,22 @@ def credit_collection_return(request):
                     f'✅ Bill {bill.invoice_no} FULLY PAID — cleared from Credit List.'
                 )
             else:
-                # Partial → stays in Credit List, reset status so it can be re-taken later
+                # Partial → stays in Credit List, can be re-taken later
                 collection.status = 'PENDING'
                 collection.not_collected_reason = None
                 collection.save()
 
                 messages.success(
                     request,
-                    f'✅ Part payment Rs {amount:.2f} recorded for {bill.invoice_no}. '
+                    f'✅ Payment Rs {amount:.2f} recorded for {bill.invoice_no}. '
                     f'Remaining: Rs {outstanding:.2f} — bill stays in Credit List.'
                 )
 
         return redirect(next_url)
 
-    # ================================================================
     else:
         messages.error(request, f'❌ Unknown action: "{action}"')
-        return redirect(next_url)
+        return redirect(next_url)    
 
 
 @login_required
@@ -4531,129 +4569,167 @@ def session_complete(request):
 @login_required
 @permission_required('pay_now')
 def pay_credit_bill(request):
-    
     if request.method != 'POST':
-
-        bill_date_str = request.POST.get('payment_date')
-        if bill_date_str:
-            try:
-                bill_date_obj = datetime.strptime(bill_date_str, '%Y-%m-%d').date()
-                if is_date_locked(bill_date_obj):
-                    messages.error(request, f'❌ Cannot save! Data entry is locked for {bill_date_obj}.')
-                    return redirect('/sales/')
-            except ValueError:
-                pass
-        
-        form = SalesBillForm(request.POST)
-
         return redirect('/credit-list/')
-    
+
     try:
         bill_id = request.POST.get('bill_id', '').strip()
-        amount_str = request.POST.get('amount', '0').strip() or '0'
         payment_date_str = request.POST.get('payment_date', '').strip()
         payment_method = request.POST.get('payment_method', 'Cash').strip()
         reference_no = request.POST.get('reference_no', '').strip()
         notes = request.POST.get('notes', '').strip()
-        
+
         if not bill_id or not bill_id.isdigit():
             messages.error(request, '❌ Invalid bill ID.')
             return redirect('/credit-list/')
-        
+
         try:
             bill = SalesBill.objects.get(id=int(bill_id))
         except SalesBill.DoesNotExist:
-            messages.error(request, f'❌ Bill not found.')
+            messages.error(request, '❌ Bill not found.')
             return redirect('/credit-list/')
-        
-        try:
-            amount = Decimal(amount_str)
-        except Exception:
-            messages.error(request, f'❌ Invalid amount: "{amount_str}".')
-            return redirect('/credit-list/')
-        
-        if amount <= 0:
-            messages.error(request, '❌ Amount must be greater than zero.')
-            return redirect('/credit-list/')
-        
-        non_credit_total = bill.payments.filter(is_reversed=False).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
-        outstanding = bill.net_total - non_credit_total
-        
-        if amount > outstanding:
-            messages.error(request, f'❌ Amount Rs {amount} exceeds outstanding Rs {outstanding}.')
-            return redirect('/credit-list/')
-        
+
+        # ---- Vehicle (define BEFORE any payment creation) ----
+        vehicle_id = request.POST.get('collected_by_vehicle', '').strip()
+        collected_vehicle = None
+        if vehicle_id and vehicle_id.isdigit():
+            try:
+                collected_vehicle = Vehicle.objects.get(id=int(vehicle_id))
+            except Vehicle.DoesNotExist:
+                pass
+
+        # ---- Payment date ----
         payment_date = date.today()
         if payment_date_str:
             try:
                 payment_date = datetime.strptime(payment_date_str, '%Y-%m-%d').date()
             except ValueError:
                 pass
-        
-        with transaction.atomic():
-            # Get vehicle
-            vehicle_id = request.POST.get('collected_by_vehicle', '')
-            collected_vehicle = None
-            if vehicle_id and vehicle_id.isdigit():
-                try:
-                    collected_vehicle = Vehicle.objects.get(id=int(vehicle_id))
-                except Vehicle.DoesNotExist:
-                    pass
 
-            # ✅ CREATE PAYMENT ONLY ONCE HERE
-            Payment.objects.create(
-                bill=bill,
-                type=payment_method,
-                amount=amount,
-                collected_by_vehicle=collected_vehicle,
-                payment_date=payment_date,
+        # ---- Outstanding ----
+        non_credit_total = bill.payments.filter(
+            is_reversed=False
+        ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+        outstanding = (bill.net_total or Decimal('0')) - non_credit_total
+
+        # ---- Determine payment parts (single vs Multi) ----
+        is_multi = (payment_method == 'Multi')
+        parts = []   # list of (type, amount, cheque_info_dict_or_None)
+
+        if is_multi:
+            mt1 = (request.POST.get('multi_type1') or 'Cash').strip()
+            ma1 = Decimal((request.POST.get('multi_amount1') or '0').strip() or '0')
+            mt2 = (request.POST.get('multi_type2') or 'Cash').strip()
+            ma2 = Decimal((request.POST.get('multi_amount2') or '0').strip() or '0')
+
+            if ma1 + ma2 <= 0:
+                messages.error(request, '❌ Multi payment amounts must total > 0.')
+                return redirect('/credit-list/')
+
+            if ma1 > 0:
+                parts.append({
+                    'type': mt1,
+                    'amount': ma1,
+                    'cheque': {
+                        'no': (request.POST.get('multi_cheque_no_1') or '').strip(),
+                        'date': (request.POST.get('multi_cheque_date_1') or '').strip(),
+                        'bank': (request.POST.get('multi_cheque_bank_1') or '').strip(),
+                    } if mt1 == 'Cheque' else None,
+                })
+            if ma2 > 0:
+                parts.append({
+                    'type': mt2,
+                    'amount': ma2,
+                    'cheque': {
+                        'no': (request.POST.get('multi_cheque_no_2') or '').strip(),
+                        'date': (request.POST.get('multi_cheque_date_2') or '').strip(),
+                        'bank': (request.POST.get('multi_cheque_bank_2') or '').strip(),
+                    } if mt2 == 'Cheque' else None,
+                })
+
+            total_amount = ma1 + ma2
+        else:
+            try:
+                amount = Decimal((request.POST.get('amount') or '0').strip() or '0')
+            except Exception:
+                messages.error(request, '❌ Invalid amount.')
+                return redirect('/credit-list/')
+
+            if amount <= 0:
+                messages.error(request, '❌ Amount must be greater than zero.')
+                return redirect('/credit-list/')
+
+            parts.append({
+                'type': payment_method,
+                'amount': amount,
+                'cheque': {
+                    'no': (request.POST.get('cheque_no') or '').strip(),
+                    'date': (request.POST.get('cheque_date') or '').strip(),
+                    'bank': (request.POST.get('cheque_bank') or '').strip(),
+                } if payment_method == 'Cheque' else None,
+            })
+            total_amount = amount
+
+        # ---- Validate total vs outstanding ----
+        if total_amount > outstanding + Decimal('0.01'):
+            messages.error(
+                request,
+                f'❌ Total payment Rs {total_amount:.2f} exceeds outstanding Rs {outstanding:.2f}.'
             )
-            
-            # ===== IF CHEQUE, CREATE CHEQUE RECORD =====
-            if payment_method == 'Cheque':
-                cheque_no = request.POST.get('cheque_no', '').strip()
-                cheque_date_str = request.POST.get('cheque_date', '').strip()
-                bank_id = request.POST.get('cheque_bank', '').strip()
-                
-                if cheque_no and cheque_date_str and bank_id:
-                    try:
-                        cheque_date = datetime.strptime(cheque_date_str, '%Y-%m-%d').date()
-                    except ValueError:
-                        cheque_date = date.today()
-                    
-                    try:
-                        bank = Bank.objects.get(id=int(bank_id))
-                        Cheque.objects.create(
-                            cheque_no=cheque_no,
-                            bank=bank,
-                            cheque_date=cheque_date,
-                            date=payment_date,
-                            amount=amount,
-                            customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
-                            sales_bill=bill,
-                            status='PENDING',
-                            notes=f"Credit payment via cheque - {notes}" if notes else "Credit payment via cheque"
-                        )
-                    except Bank.DoesNotExist:
-                        messages.warning(request, 'Payment recorded but bank not found.')
-            
-            # ===== UPDATE BILL STATUS =====
-            new_paid = non_credit_total + amount
-            new_outstanding = bill.net_total - new_paid
-            
+            return redirect('/credit-list/')
+
+        # ---- Create payments atomically ----
+        with transaction.atomic():
+            for part in parts:
+                Payment.objects.create(
+                    bill=bill,
+                    type=part['type'],
+                    amount=part['amount'],
+                    collected_by_vehicle=collected_vehicle,
+                    payment_date=payment_date,
+                )
+
+                # Cheque record if applicable
+                if part['type'] == 'Cheque' and part['cheque']:
+                    c = part['cheque']
+                    if c['no'] and c['date'] and c['bank'].isdigit():
+                        try:
+                            cd = datetime.strptime(c['date'], '%Y-%m-%d').date()
+                            bank = Bank.objects.get(id=int(c['bank']))
+                            Cheque.objects.create(
+                                cheque_no=c['no'],
+                                bank=bank,
+                                cheque_date=cd,
+                                date=payment_date,
+                                amount=part['amount'],
+                                sales_bill=bill,
+                                customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
+                                status='PENDING',
+                                notes=f"Credit payment via cheque - {notes}" if notes else "Credit payment via cheque",
+                            )
+                        except Exception as e:
+                            logger.warning(f"Cheque create failed: {e}")
+
+            # ---- Update bill status ----
+            new_paid = non_credit_total + total_amount
+            new_outstanding = (bill.net_total or Decimal('0')) - new_paid
+
             if new_outstanding <= Decimal('0.01'):
                 bill.status = 'COMPLETED'
                 bill.save()
                 messages.success(request, f'✅ Bill {bill.invoice_no} fully paid!')
             else:
-                messages.success(request, f'✅ Payment Rs {amount} recorded. Remaining: Rs {new_outstanding:.2f}')
-            
+                messages.success(
+                    request,
+                    f'✅ Payment Rs {total_amount:.2f} recorded. Remaining: Rs {new_outstanding:.2f}'
+                )
+
             if hasattr(bill, 'paid_amount'):
                 bill.paid_amount = new_paid
                 bill.save()
-        
+
         return redirect('/credit-list/')
-    
+
     except Exception as e:
         logger.error(f"pay_credit_bill FATAL: {e}")
         messages.error(request, f'❌ Payment error: {str(e)}')
@@ -8509,7 +8585,14 @@ def today_collections(request):
         # ============================================================
         # MAIN LIST — ONLY TAKEN (still pending collection)
         # ============================================================
-        collections = all_collections.filter(status='TAKEN').order_by('-created_at')
+        collections = list(all_collections.filter(status='TAKEN').order_by('-created_at'))
+
+        for c in collections:
+            bill = c.sales_bill
+            paid_total = bill.payments.filter(
+                is_reversed=False
+            ).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+            c.outstanding = (bill.net_total or Decimal('0')) - paid_total
         
         # ============================================================
         # SUMMARY COUNTS (all statuses for the day)
@@ -8518,11 +8601,18 @@ def today_collections(request):
         collected_qs = all_collections.filter(status='COLLECTED')
         not_collected_qs = all_collections.filter(status='NOT_COLLECTED')
         
-        def safe_sum(qs):
-            try:
-                return qs.aggregate(t=Sum('collection_amount'))['t'] or Decimal('0')
-            except Exception:
-                return Decimal('0')
+        def safe_outstanding_sum(qs):
+            total = Decimal('0')
+            for c in qs:
+                bill = c.sales_bill
+                paid = bill.payments.filter(is_reversed=False).exclude(type='Credit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+                total += (bill.net_total or Decimal('0')) - paid
+            return total
+
+        # If you prefer stored amount when collected, use `collection_amount` for collected_qs
+        taken_amount = safe_outstanding_sum(taken_qs)
+        collected_amount = collected_qs.aggregate(t=Sum('collection_amount'))['t'] or Decimal('0')
+        total_amount = taken_amount + collected_amount + (not_collected_qs.aggregate(t=Sum('collection_amount'))['t'] or Decimal('0'))
         
         # ============================================================
         # REPS AND VEHICLES
@@ -8551,9 +8641,9 @@ def today_collections(request):
             'taken_count': taken_qs.count(),
             'collected_count': collected_qs.count(),
             'not_collected_count': not_collected_qs.count(),
-            'taken_amount': safe_sum(taken_qs),
-            'collected_amount': safe_sum(collected_qs),
-            'total_amount': safe_sum(all_collections),
+            'taken_amount': safe_outstanding_sum(taken_qs),
+            'collected_amount': safe_outstanding_sum(collected_qs),
+            'total_amount': safe_outstanding_sum(all_collections),
             'filter_date': filter_date,
             'selected_date': selected_date,
             'selected_rep': selected_rep,

@@ -316,28 +316,37 @@
     </div>
 </div>
 
-<!-- ========== PAY NOW MODAL (single bill) ========== -->
+<!-- ========== PAY NOW MODAL ========== -->
 <div class="modal-overlay" id="payNowModal">
     <div class="modal-content">
         <h3>💰 Pay Now</h3>
         <p style="color:#777; margin-bottom:15px;">Bill: <strong id="payBillInvoice">-</strong></p>
+
         <form id="payNowForm" method="POST" action="{% url 'core:pay_credit_bill' %}">
             {% csrf_token %}
             <input type="hidden" name="bill_id" id="payBillId">
-            <div class="form-group"><label>Payment Date</label><input type="date" name="payment_date" value="{{ today|date:'Y-m-d' }}"></div>
+
+            <div class="form-group">
+                <label>Payment Date</label>
+                <input type="date" name="payment_date" value="{{ today|date:'Y-m-d' }}">
+            </div>
+
             <div class="form-group">
                 <label>Amount (Rs) <span style="color:#dc3545;">*</span></label>
                 <input type="number" step="0.01" name="amount" id="payAmount" required>
                 <span style="font-size:12px; color:#888;">Outstanding: Rs <span id="payOutstanding">0.00</span></span>
             </div>
+
             <div class="form-group">
                 <label>Payment Method *</label>
-                <select name="payment_method" id="payPaymentMethod" onchange="togglePayChequeFields()" required>
-                    <option value="Cash">Cash</option>
-                    <option value="Cheque">Cheque</option>
-                    <option value="Online">Online</option>
+                <select name="payment_method" id="payPaymentMethod" onchange="togglePayMethodFields()" required>
+                    <option value="Cash">💵 Cash</option>
+                    <option value="Cheque">🏦 Cheque</option>
+                    <option value="Online">🌐 Online</option>
+                    <option value="Multi">🔀 Multi Payment</option>
                 </select>
             </div>
+
             <div class="form-group">
                 <label>Collecting Vehicle *</label>
                 <select name="collected_by_vehicle" id="payVehicle" required>
@@ -345,6 +354,8 @@
                     {% for v in vehicles %}<option value="{{ v.id }}">{{ v.vehicle_number }} - {{ v.driver_name }}</option>{% endfor %}
                 </select>
             </div>
+
+            <!-- Cheque fields -->
             <div id="payChequeFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
                 <h4 style="margin-top:0; font-size:14px; color:#6f42c1;">🏦 Cheque Details</h4>
                 <div class="form-group"><label>Cheque Number *</label><input type="text" name="cheque_no" id="payChequeNo"></div>
@@ -357,72 +368,54 @@
                     </select>
                 </div>
             </div>
-            <div class="form-group"><label>Reference No</label><input type="text" name="reference_no"></div>
-            <div class="form-group"><label>Notes</label><textarea name="notes" rows="2"></textarea></div>
-            <div class="btn-group">
-                <button type="button" class="btn-modal cancel" onclick="closePayNowModal()">Cancel</button>
-                <button type="submit" class="btn-modal confirm" onclick="this.disabled=true; this.form.submit();">✅ Confirm Payment</button>
-            </div>
-        </form>
-    </div>
-</div>
 
-<!-- ========== MULTI-BILL PAY MODAL (new) ========== -->
-<div class="modal-overlay" id="multiPayBillModal">
-    <div class="modal-content">
-        <h3>💰 Pay Multiple Bills</h3>
-        <p style="color:#666; font-size:13px; margin-top:5px;">
-            Paying <strong id="mpBillCount">0</strong> bill(s). Total outstanding:
-            <strong style="color:#dc3545;">Rs <span id="mpTotalOutstanding">0.00</span></strong>
-        </p>
+            <!-- Multi Payment fields -->
+            <div id="payMultiFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
+                <h4 style="margin-top:0; font-size:14px; color:#e83e8c;">🔀 Multi Payment</h4>
 
-        <form method="POST" action="/pay-multiple-bills/" id="multiPayForm">
-            {% csrf_token %}
-            <div id="mpBillIdsContainer"></div>
+                <!-- Payment 1 -->
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <select name="multi_type1" id="payMultiType1" onchange="togglePayMultiCheque(1)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                        <option value="Cash">Cash</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Online">Online</option>
+                    </select>
+                    <input type="number" step="0.01" name="multi_amount1" id="payMultiAmount1" placeholder="Amount 1" style="width:120px; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                </div>
+                <div id="payMultiCheque1" style="display:none; margin-bottom:10px; padding:10px; background:white; border:1px solid #e0e4eb; border-radius:6px;">
+                    <input type="text" name="multi_cheque_no_1" placeholder="Cheque No 1" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <input type="date" name="multi_cheque_date_1" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <select name="multi_cheque_bank_1" style="width:100%; padding:6px;">
+                        <option value="">-- Select Bank --</option>
+                        {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+                    </select>
+                </div>
 
-            <div class="form-group">
-                <label>Collecting Vehicle *</label>
-                <select name="collected_by_vehicle" required>
-                    <option value="">-- Select Vehicle --</option>
-                    {% for v in vehicles %}<option value="{{ v.id }}">{{ v.vehicle_number }} - {{ v.driver_name }}</option>{% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>Payment Date *</label>
-                <input type="date" name="payment_date" id="mpDate" required>
-            </div>
-
-            <div class="form-group">
-                <label>Total Amount (Rs) *</label>
-                <input type="number" step="0.01" name="amount" id="mpAmount" required style="background:#f5f5f5; font-weight:700; font-size:16px;">
-                <span style="font-size:12px; color:#888;">Auto-filled from selected bills. You can edit if needed.</span>
-            </div>
-
-            <div class="form-group">
-                <label>Payment Method *</label>
-                <select name="payment_method" id="mpMethod" required onchange="toggleMultiPayCheque()">
-                    <option value="Cash">💵 Cash</option>
-                    <option value="Cheque">🏦 Cheque</option>
-                    <option value="Online">🌐 Online</option>
-                </select>
-            </div>
-
-            <div id="mpChequeFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
-                <div class="form-group"><label>Cheque Number *</label><input type="text" name="cheque_no" id="mpChequeNo"></div>
-                <div class="form-group"><label>Cheque Date *</label><input type="date" name="cheque_date" id="mpChequeDate"></div>
-                <div class="form-group">
-                    <label>Bank *</label>
-                    <select name="cheque_bank" id="mpChequeBank">
+                <!-- Payment 2 -->
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <select name="multi_type2" id="payMultiType2" onchange="togglePayMultiCheque(2)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                        <option value="Cash">Cash</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Online">Online</option>
+                    </select>
+                    <input type="number" step="0.01" name="multi_amount2" id="payMultiAmount2" placeholder="Amount 2" style="width:120px; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                </div>
+                <div id="payMultiCheque2" style="display:none; padding:10px; background:white; border:1px solid #e0e4eb; border-radius:6px;">
+                    <input type="text" name="multi_cheque_no_2" placeholder="Cheque No 2" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <input type="date" name="multi_cheque_date_2" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <select name="multi_cheque_bank_2" style="width:100%; padding:6px;">
                         <option value="">-- Select Bank --</option>
                         {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
                     </select>
                 </div>
             </div>
 
+            <div class="form-group"><label>Reference No</label><input type="text" name="reference_no"></div>
+            <div class="form-group"><label>Notes</label><textarea name="notes" rows="2"></textarea></div>
+
             <div class="btn-group">
-                <button type="button" class="btn-modal cancel" onclick="closeMultiPayModal()">Cancel</button>
-                <button type="submit" class="btn-modal confirm" onclick="this.disabled=true; this.form.submit();">✅ Confirm Payment</button>
+                <button type="button" class="btn-modal cancel" onclick="closePayNowModal()">Cancel</button>
+                <button type="submit" class="btn-modal confirm">✅ Confirm Payment</button>
             </div>
         </form>
     </div>
@@ -592,10 +585,10 @@ function openPayNowModal(billId, invoiceNo, outstanding, originalVehicleId) {
     document.getElementById('payChequeNo').value = '';
     document.getElementById('payChequeDate').value = '';
     document.getElementById('payChequeBank').value = '';
+    document.getElementById('payMultiFields').style.display = 'none';
     
     const vSelect = document.getElementById('payVehicle');
     if (vSelect && originalVehicleId) vSelect.value = originalVehicleId;
-    
     document.getElementById('payNowModal').classList.add('show');
 }
 
@@ -757,6 +750,31 @@ document.getElementById('multiPayForm').addEventListener('submit', function(e) {
     // Clear the session storage so the bottom bar disappears on page reload
     sessionStorage.removeItem('selectedCreditBills');
 });
+
+function togglePayMethodFields() {
+    const method = document.getElementById('payPaymentMethod').value;
+    document.getElementById('payChequeFields').style.display = (method === 'Cheque') ? 'block' : 'none';
+    document.getElementById('payMultiFields').style.display = (method === 'Multi') ? 'block' : 'none';
+
+    if (method === 'Cheque' && !document.getElementById('payChequeDate').value) {
+        document.getElementById('payChequeDate').value = new Date().toISOString().split('T')[0];
+    }
+    if (method === 'Multi') {
+        togglePayMultiCheque(1);
+        togglePayMultiCheque(2);
+    }
+}
+
+function togglePayMultiCheque(row) {
+    const sel = document.getElementById(`payMultiType${row}`);
+    const box = document.getElementById(`payMultiCheque${row}`);
+    if (!sel || !box) return;
+    box.style.display = sel.value === 'Cheque' ? 'block' : 'none';
+    if (sel.value === 'Cheque') {
+        const d = box.querySelector('input[type="date"]');
+        if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
+    }
+}
 
 </script>
 

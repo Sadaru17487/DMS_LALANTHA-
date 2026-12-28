@@ -102,6 +102,16 @@
     </div>
 </div>
 
+<!-- ✅ NEW: Search bar for Today's Collections bills -->
+<div style="position: relative; margin-bottom: 15px;">
+    <input type="text" id="collectionBillSearch"
+           placeholder="🔍 Search bill by invoice, customer, or rep..."
+           autocomplete="off"
+           style="width:100%; padding:10px 14px; border:2px solid #e0e4eb; border-radius:8px; font-size:14px; background:#fafbfc;">
+    <div id="collectionBillSearchResults"
+         style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:2px solid #e0e4eb; border-radius:8px; max-height:320px; overflow-y:auto; z-index:1000; margin-top:4px; box-shadow:0 4px 12px rgba(0,0,0,0.1);"></div>
+</div>
+
 <div class="table-container">
     <table>
         <thead>
@@ -121,11 +131,7 @@
                 <td>{{ c.sales_bill.shop_name|default:c.sales_bill.shop_code|default:"-" }}</td>
                 <td>{{ c.rep.name|default:"-" }}</td>
                 <td style="text-align:right; font-weight:600;">
-                    {% if c.collection_amount and c.collection_amount > 0 %}
-                        Rs {{ c.collection_amount|floatformat:2 }}
-                    {% else %}
-                        Rs {{ c.sales_bill.net_total|floatformat:2|default:"0.00" }}
-                    {% endif %}
+                    Rs {{ c.outstanding|floatformat:2 }}
                 </td>
                 <td>
                     {% if c.status == 'TAKEN' %}
@@ -145,7 +151,7 @@
                                     onclick="openCollectedModal(
                                         {{ c.id }},
                                         '{{ c.sales_bill.invoice_no|escapejs }}',
-                                        {{ c.collection_amount|default:c.sales_bill.net_total|floatformat:2 }},
+                                        {{ c.outstanding|floatformat:2 }},
                                         {{ c.sales_bill.vehicle.id|default:'null' }},
                                         '{{ filter_date|date:"Y-m-d" }}'
                                     )">
@@ -206,12 +212,12 @@
 
             <div style="margin-bottom:15px;">
                 <label style="font-weight:600; font-size:13px;">Payment Method *</label>
-                <select name="payment_method" id="colMethod" required onchange="toggleColCheque()"
+                <select name="payment_method" id="colMethod" required onchange="toggleColMethodFields()"
                         style="width:100%; padding:10px; border:2px solid #e0e4eb; border-radius:8px; margin-top:5px;">
                     <option value="Cash">💵 Cash</option>
                     <option value="Cheque">🏦 Cheque</option>
                     <option value="Online">🌐 Online</option>
-                    <option value="Credit">📋 Credit</option>
+                    <option value="Multi">🔀 Multi Payment</option>
                 </select>
             </div>
 
@@ -234,6 +240,45 @@
                         {% for bank in banks %}
                             <option value="{{ bank.id }}">{{ bank.name }}</option>
                         {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Multi Payment fields -->
+            <div id="colMultiFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
+                <h4 style="margin-top:0; font-size:14px; color:#e83e8c;">🔀 Multi Payment</h4>
+
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <select name="multi_type1" id="colMultiType1" onchange="toggleColMultiCheque(1)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                        <option value="Cash">Cash</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Online">Online</option>
+                    </select>
+                    <input type="number" step="0.01" name="multi_amount1" id="colMultiAmount1" placeholder="Amount 1" style="width:120px; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                </div>
+                <div id="colMultiCheque1" style="display:none; margin-bottom:10px; padding:10px; background:white; border:1px solid #e0e4eb; border-radius:6px;">
+                    <input type="text" name="multi_cheque_no_1" placeholder="Cheque No 1" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <input type="date" name="multi_cheque_date_1" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <select name="multi_cheque_bank_1" style="width:100%; padding:6px;">
+                        <option value="">-- Select Bank --</option>
+                        {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+                    </select>
+                </div>
+
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <select name="multi_type2" id="colMultiType2" onchange="toggleColMultiCheque(2)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                        <option value="Cash">Cash</option>
+                        <option value="Cheque">Cheque</option>
+                        <option value="Online">Online</option>
+                    </select>
+                    <input type="number" step="0.01" name="multi_amount2" id="colMultiAmount2" placeholder="Amount 2" style="width:120px; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
+                </div>
+                <div id="colMultiCheque2" style="display:none; padding:10px; background:white; border:1px solid #e0e4eb; border-radius:6px;">
+                    <input type="text" name="multi_cheque_no_2" placeholder="Cheque No 2" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <input type="date" name="multi_cheque_date_2" style="width:100%; margin-bottom:5px; padding:6px;">
+                    <select name="multi_cheque_bank_2" style="width:100%; padding:6px;">
+                        <option value="">-- Select Bank --</option>
+                        {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
                     </select>
                 </div>
             </div>
@@ -345,6 +390,129 @@ document.querySelectorAll('.modal-overlay').forEach(overlay => {
         if (e.target === this) this.classList.remove('show');
     });
 });
+
+(function() {
+    const input = document.getElementById('collectionBillSearch');
+    const resultsBox = document.getElementById('collectionBillSearchResults');
+    if (!input || !resultsBox) return;
+
+    let timer = null;
+
+    input.addEventListener('input', function() {
+        clearTimeout(timer);
+        const q = this.value.trim();
+        const qLower = q.toLowerCase();
+
+        // Filter the visible table rows in real time too
+        const rows = document.querySelectorAll('.table-container table tbody tr');
+        rows.forEach(row => {
+            if (!q) {
+                row.style.display = '';
+                return;
+            }
+            row.style.display = row.innerText.toLowerCase().includes(qLower) ? '' : 'none';
+        });
+
+        if (q.length < 2) {
+            resultsBox.style.display = 'none';
+            return;
+        }
+
+        resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#007bff;font-size:13px;">Searching bills...</div>';
+        resultsBox.style.display = 'block';
+
+        timer = setTimeout(() => {
+            const matches = [];
+            rows.forEach(row => {
+                if (row.style.display !== 'none') matches.push(row);
+            });
+
+            if (matches.length === 0) {
+                resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#999;font-size:13px;">No matching bills found.</div>';
+                return;
+            }
+
+            let html = '';
+            matches.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length < 5) return;
+
+                const invoice = cells[0]?.innerText.trim() || '';
+                const customer = cells[1]?.innerText.trim() || '';
+                const rep = cells[2]?.innerText.trim() || '';
+                const amount = cells[3]?.innerText.trim() || '';
+                const status = cells[4]?.innerText.trim() || '';
+
+                html += `
+                    <div class="collection-match-item"
+                         style="padding:10px 14px; cursor:pointer; border-bottom:1px solid #f0f0f0; display:flex; justify-content:space-between; align-items:center;"
+                         data-invoice="${invoice}">
+                        <div>
+                            <div style="font-weight:600; color:#1a2634; font-size:14px;">${invoice} — ${customer}</div>
+                            <div style="font-size:12px; color:#888;">Rep: ${rep} • ${status}</div>
+                        </div>
+                        <div style="font-weight:700; color:#dc3545; font-size:13px;">${amount}</div>
+                    </div>
+                `;
+            });
+            resultsBox.innerHTML = html;
+
+            // Clicking a match highlights & scrolls to that row
+            resultsBox.querySelectorAll('.collection-match-item').forEach(el => {
+                el.addEventListener('click', function() {
+                    const invoice = this.dataset.invoice;
+                    rows.forEach(row => {
+                        row.style.background = '';
+                        if (row.innerText.includes(invoice)) {
+                            row.style.background = '#fff8e1';
+                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    });
+                    resultsBox.style.display = 'none';
+                    input.value = invoice;
+                });
+            });
+        }, 200);
+    });
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!resultsBox.contains(e.target) && e.target !== input) {
+            resultsBox.style.display = 'none';
+        }
+    });
+
+    // Close on Esc
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') resultsBox.style.display = 'none';
+    });
+})();
+
+function toggleColMethodFields() {
+    const method = document.getElementById('colMethod').value;
+    document.getElementById('colChequeFields').style.display = (method === 'Cheque') ? 'block' : 'none';
+    document.getElementById('colMultiFields').style.display = (method === 'Multi') ? 'block' : 'none';
+
+    if (method === 'Cheque' && !document.getElementById('colChequeDate').value) {
+        document.getElementById('colChequeDate').value = new Date().toISOString().split('T')[0];
+    }
+    if (method === 'Multi') {
+        toggleColMultiCheque(1);
+        toggleColMultiCheque(2);
+    }
+}
+
+function toggleColMultiCheque(row) {
+    const sel = document.getElementById(`colMultiType${row}`);
+    const box = document.getElementById(`colMultiCheque${row}`);
+    if (!sel || !box) return;
+    box.style.display = sel.value === 'Cheque' ? 'block' : 'none';
+    if (sel.value === 'Cheque') {
+        const d = box.querySelector('input[type="date"]');
+        if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
+    }
+}
+
 </script>
 
 {% endblock %}
