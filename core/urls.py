@@ -289,5 +289,9 @@ urlpatterns = [
 
     path('sales-return/delete/<int:return_id>/', views.delete_sales_return, name='delete_sales_return'),
 
-    
+    path('api/edit-product-price/', views.edit_product_price, name='edit_product_price'),
+
+    path('api/delete-product-price/', views.delete_product_price, name='delete_product_price'),
+
+
 ]

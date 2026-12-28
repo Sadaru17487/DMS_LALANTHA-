@@ -295,11 +295,17 @@
                                         <span class="archived-badge">Archived</span>
                                     {% endif %}
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
+                                    <button type="button" class="btn-set-active"
+                                            onclick="openEditPriceModal({{ price.id }}, '{{ price.price_type }}', '{{ price.amount|floatformat:2 }}', '{{ price.effective_date|date:"Y-m-d" }}')"
+                                            style="background:#007bff;" title="Edit">✏️ Edit</button>
+                                    <button type="button" class="btn-set-active"
+                                            onclick="deletePrice({{ price.id }})"
+                                            style="background:#dc3545;" title="Delete">🗑️ Delete</button>
                                     {% if not price.is_active %}
                                         <button type="button" class="btn-set-active" onclick="setActivePrice({{ price.id }})">Set Active</button>
                                     {% else %}
-                                        <span style="color:#28a745;">Current</span>
+                                        <span style="color:#28a745; font-weight:600;">Current</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -339,11 +345,17 @@
                                         <span class="archived-badge">Archived</span>
                                     {% endif %}
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
+                                    <button type="button" class="btn-set-active"
+                                            onclick="openEditPriceModal({{ price.id }}, '{{ price.price_type }}', '{{ price.amount|floatformat:2 }}', '{{ price.effective_date|date:"Y-m-d" }}')"
+                                            style="background:#007bff;" title="Edit">✏️ Edit</button>
+                                    <button type="button" class="btn-set-active"
+                                            onclick="deletePrice({{ price.id }})"
+                                            style="background:#dc3545;" title="Delete">🗑️ Delete</button>
                                     {% if not price.is_active %}
                                         <button type="button" class="btn-set-active" onclick="setActivePrice({{ price.id }})">Set Active</button>
                                     {% else %}
-                                        <span style="color:#28a745;">Current</span>
+                                        <span style="color:#28a745; font-weight:600;">Current</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -390,9 +402,11 @@
         </div>
         <input type="hidden" id="newPriceType" value="selling">
         <input type="hidden" id="newPriceProductId" value="{{ product.id }}">
+        <input type="hidden" id="editPriceId" value="">
         <div class="btn-group">
             <button type="button" class="btn-modal cancel" onclick="closeAddPriceModal()">Cancel</button>
             <button type="button" class="btn-modal confirm" onclick="submitNewPrice()">✅ Add Price</button>
+            <button type="button" class="btn-modal confirm" onclick="submitPrice()">✅ Confirm</button>
         </div>
     </div>
 </div>
@@ -404,13 +418,25 @@
         document.getElementById('modalTitle').textContent = 'Add ' + (type === 'cost' ? 'Cost' : 'Selling') + ' Price';
         document.getElementById('newPriceAmount').value = '';
         document.getElementById('newPriceDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('editPriceId').value = '';
+    }
+
+    function openEditPriceModal(priceId, priceType, amount, effectiveDate) {
+        document.getElementById('addPriceModal').classList.add('show');
+        document.getElementById('modalTitle').textContent = 'Edit ' + (priceType === 'cost' ? 'Cost' : 'Selling') + ' Price';
+        document.getElementById('newPriceType').value = priceType;
+        document.getElementById('newPriceAmount').value = amount;
+        document.getElementById('newPriceDate').value = effectiveDate;
+        document.getElementById('editPriceId').value = priceId;
     }
 
     function closeAddPriceModal() {
         document.getElementById('addPriceModal').classList.remove('show');
+        document.getElementById('editPriceId').value = '';
     }
 
-    function submitNewPrice() {
+    function submitPrice() {
+        const priceId = document.getElementById('editPriceId').value;
         const amount = document.getElementById('newPriceAmount').value;
         const effective_date = document.getElementById('newPriceDate').value;
         const price_type = document.getElementById('newPriceType').value;
@@ -422,47 +448,75 @@
         }
 
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
-        if (!csrfToken) {
-            alert('CSRF token not found. Please refresh the page.');
-            return;
+        if (!csrfToken) { alert('CSRF token not found. Please refresh the page.'); return; }
+
+        let url, body;
+        if (priceId) {
+            url = '/api/edit-product-price/';
+            body = `price_id=${priceId}&amount=${amount}&effective_date=${effective_date}`;
+        } else {
+            url = '/api/add-product-price/';
+            body = `product_id=${product_id}&price_type=${price_type}&amount=${amount}&effective_date=${effective_date}`;
         }
 
-        console.log('Submitting price:', { product_id, price_type, amount, effective_date });
-
-        fetch('/api/add-product-price/', {
+        fetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'X-CSRFToken': csrfToken.value
             },
-            body: `product_id=${product_id}&price_type=${price_type}&amount=${amount}&effective_date=${effective_date}`
+            body: body
         })
-        .then(async response => {
-            // Check if response is OK
-            if (!response.ok) {
-                const text = await response.text();
-                // Try to parse as JSON, if it fails, return the text
-                try {
-                    const data = JSON.parse(text);
-                    throw new Error(data.error || 'Server error');
-                } catch {
-                    throw new Error('Server returned an error. Please check the logs.');
-                }
+        .then(async r => {
+            if (!r.ok) {
+                const txt = await r.text();
+                try { throw new Error(JSON.parse(txt).error || 'Server error'); }
+                catch { throw new Error('Server error'); }
             }
-            return response.json();
+            return r.json();
         })
         .then(data => {
             if (data.success) {
-                alert('Price added successfully!');
+                alert(priceId ? 'Price updated!' : 'Price added!');
                 location.reload();
             } else {
                 alert('Error: ' + (data.error || 'Unknown error'));
             }
         })
-        .catch(error => {
-            console.error('Error adding price:', error);
-            alert('Error: ' + error.message);
-        });
+        .catch(err => alert('Error: ' + err.message));
+    }
+
+    function deletePrice(priceId) {
+        if (!confirm('🗑️ Delete this price? This cannot be undone.')) return;
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (!csrfToken) { alert('CSRF token not found. Please refresh the page.'); return; }
+
+        fetch('/api/delete-product-price/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrfToken.value
+            },
+            body: `price_id=${priceId}`
+        })
+        .then(async r => {
+            if (!r.ok) {
+                const txt = await r.text();
+                try { throw new Error(JSON.parse(txt).error || 'Server error'); }
+                catch { throw new Error('Server error'); }
+            }
+            return r.json();
+        })
+        .then(data => {
+            if (data.success) {
+                alert('Price deleted!');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(err => alert('Error: ' + err.message));
     }
 
     function setActivePrice(priceId) {

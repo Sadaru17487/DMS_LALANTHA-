@@ -653,7 +653,7 @@ def credit_collection_return(request):
                                 cheque_no=cn,
                                 bank=Bank.objects.get(id=int(bk)),
                                 cheque_date=datetime.strptime(cd, '%Y-%m-%d').date(),
-                                date=bill.date,
+                                date=effective_date,
                                 amount=part['amount'],
                                 sales_bill=bill,
                                 customer_name=(bill.shop_name or bill.shop_code or 'N/A')[:200],
@@ -7547,6 +7547,116 @@ def add_product_price(request):
 
     except Exception as e:
         logger.error(f"Error adding product price: {e}")
+        return JsonResponse({'error': f'Server error: {str(e)}'}, status=500)
+
+
+@login_required
+@permission_required('manage_products')
+def edit_product_price(request):
+    """Edit an existing price version (amount and effective_date only)."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed. Use POST.'}, status=405)
+
+    try:
+        price_id = request.POST.get('price_id')
+        amount_str = request.POST.get('amount')
+        effective_date_str = request.POST.get('effective_date', '').strip()
+
+        if not price_id:
+            return JsonResponse({'error': 'Price ID is required'}, status=400)
+        if not amount_str:
+            return JsonResponse({'error': 'Amount is required'}, status=400)
+
+        try:
+            amount = Decimal(amount_str)
+        except Exception:
+            return JsonResponse({'error': 'Invalid amount format.'}, status=400)
+        if amount <= 0:
+            return JsonResponse({'error': 'Amount must be greater than zero.'}, status=400)
+
+        try:
+            price = ProductPrice.objects.select_related('product').get(id=int(price_id))
+        except (ValueError, ProductPrice.DoesNotExist):
+            return JsonResponse({'error': 'Price not found'}, status=404)
+
+        if effective_date_str:
+            try:
+                price.effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return JsonResponse({'error': 'Invalid date format. Use YYYY-MM-DD.'}, status=400)
+
+        price.amount = amount
+        price.save()
+
+        # Sync denormalized product field if this price is currently active
+        if price.is_active:
+            product = price.product
+            if price.price_type == 'cost':
+                product.cost_price = amount
+            else:
+                product.selling_price = amount
+            product.save()
+
+        return JsonResponse({
+            'success': True,
+            'price': {
+                'id': price.id,
+                'amount': float(price.amount),
+                'effective_date': price.effective_date.strftime('%Y-%m-%d'),
+                'is_active': price.is_active,
+            }
+        })
+    except Exception as e:
+        logger.error(f"edit_product_price error: {e}")
+        return JsonResponse({'error': f'Server error: {str(e)}'}, status=500)
+
+
+@login_required
+@permission_required('manage_products')
+def delete_product_price(request):
+    """Delete a price version."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed. Use POST.'}, status=405)
+
+    try:
+        price_id = request.POST.get('price_id')
+        if not price_id:
+            return JsonResponse({'error': 'Price ID is required'}, status=400)
+
+        try:
+            price = ProductPrice.objects.select_related('product').get(id=int(price_id))
+        except (ValueError, ProductPrice.DoesNotExist):
+            return JsonResponse({'error': 'Price not found'}, status=404)
+
+        product = price.product
+        was_active = price.is_active
+        price_type = price.price_type
+
+        # Safety: can't delete the only remaining price of this type
+        remaining = product.prices.filter(price_type=price_type).exclude(id=price.id).count()
+        if remaining == 0:
+            return JsonResponse(
+                {'error': 'Cannot delete the only remaining price of this type.'},
+                status=400
+            )
+
+        price.delete()
+
+        # If the deleted price was active, promote the next most recent one
+        if was_active:
+            replacement = product.prices.filter(price_type=price_type).order_by('-effective_date', '-id').first()
+            if replacement:
+                replacement.is_active = True
+                replacement.save()
+                if price_type == 'cost':
+                    product.cost_price = replacement.amount
+                else:
+                    product.selling_price = replacement.amount
+                product.save()
+
+        return JsonResponse({'success': True})
+    except Exception as e:
+        logger.error(f"delete_product_price error: {e}")
         return JsonResponse({'error': f'Server error: {str(e)}'}, status=500)
 
 
