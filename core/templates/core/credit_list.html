@@ -249,7 +249,7 @@
         </table>
     </div>
 
-    <!-- ✅ MULTI-BILL ACTION BAR (moved OUT of any form) -->
+    <!-- ✅ MULTI-BILL ACTION BAR -->
     <div id="multiBillBar">
         <div>
             <div style="font-size: 12px; opacity: 0.7;">SELECTED BILLS</div>
@@ -373,7 +373,6 @@
             <div id="payMultiFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
                 <h4 style="margin-top:0; font-size:14px; color:#e83e8c;">🔀 Multi Payment</h4>
 
-                <!-- Payment 1 -->
                 <div style="display:flex; gap:10px; margin-bottom:10px;">
                     <select name="multi_type1" id="payMultiType1" onchange="togglePayMultiCheque(1)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
                         <option value="Cash">Cash</option>
@@ -391,7 +390,6 @@
                     </select>
                 </div>
 
-                <!-- Payment 2 -->
                 <div style="display:flex; gap:10px; margin-bottom:10px;">
                     <select name="multi_type2" id="payMultiType2" onchange="togglePayMultiCheque(2)" style="flex:1; padding:8px; border:2px solid #e0e4eb; border-radius:6px;">
                         <option value="Cash">Cash</option>
@@ -415,6 +413,67 @@
 
             <div class="btn-group">
                 <button type="button" class="btn-modal cancel" onclick="closePayNowModal()">Cancel</button>
+                <button type="submit" class="btn-modal confirm">✅ Confirm Payment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========== MULTI-BILL PAY MODAL ========== -->
+<div class="modal-overlay" id="multiPayBillModal">
+    <div class="modal-content">
+        <h3>💰 Pay Multiple Bills</h3>
+        <p style="color:#666; font-size:13px; margin-top:5px;">
+            Paying <strong id="mpBillCount">0</strong> bill(s). Total outstanding:
+            <strong style="color:#dc3545;">Rs <span id="mpTotalOutstanding">0.00</span></strong>
+        </p>
+
+        <form method="POST" action="/pay-multiple-bills/" id="multiPayForm">
+            {% csrf_token %}
+            <div id="mpBillIdsContainer"></div>
+
+            <div class="form-group">
+                <label>Collecting Vehicle *</label>
+                <select name="collected_by_vehicle" required>
+                    <option value="">-- Select Vehicle --</option>
+                    {% for v in vehicles %}<option value="{{ v.id }}">{{ v.vehicle_number }} - {{ v.driver_name }}</option>{% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Payment Date *</label>
+                <input type="date" name="payment_date" id="mpDate" required>
+            </div>
+
+            <div class="form-group">
+                <label>Total Amount (Rs) *</label>
+                <input type="number" step="0.01" name="amount" id="mpAmount" required style="background:#f5f5f5; font-weight:700; font-size:16px;">
+                <span style="font-size:12px; color:#888;">Auto-filled from selected bills. You can edit if needed.</span>
+            </div>
+
+            <div class="form-group">
+                <label>Payment Method *</label>
+                <select name="payment_method" id="mpMethod" required onchange="toggleMultiPayCheque()">
+                    <option value="Cash">💵 Cash</option>
+                    <option value="Cheque">🏦 Cheque</option>
+                    <option value="Online">🌐 Online</option>
+                </select>
+            </div>
+
+            <div id="mpChequeFields" style="display:none; padding:15px; background:#f8f9fc; border-radius:8px; margin-bottom:15px; border:1px solid #e0e4eb;">
+                <div class="form-group"><label>Cheque Number *</label><input type="text" name="cheque_no" id="mpChequeNo"></div>
+                <div class="form-group"><label>Cheque Date *</label><input type="date" name="cheque_date" id="mpChequeDate"></div>
+                <div class="form-group">
+                    <label>Bank *</label>
+                    <select name="cheque_bank" id="mpChequeBank">
+                        <option value="">-- Select Bank --</option>
+                        {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button type="button" class="btn-modal cancel" onclick="closeMultiPayModal()">Cancel</button>
                 <button type="submit" class="btn-modal confirm">✅ Confirm Payment</button>
             </div>
         </form>
@@ -461,12 +520,10 @@ function toggleAllBills(source) {
 }
 
 function updateMultiTotals() {
-    // 1. Sync DOM checkboxes with memory
     document.querySelectorAll('.bill-checkbox').forEach(cb => {
         const billId = cb.value;
         const isChecked = cb.checked;
         const index = selectedBills.findIndex(b => b.id === billId);
-        
         if (isChecked && index === -1) {
             selectedBills.push({
                 id: billId,
@@ -478,16 +535,14 @@ function updateMultiTotals() {
         }
     });
 
-    // 2. Save to browser memory
     sessionStorage.setItem('selectedCreditBills', JSON.stringify(selectedBills));
 
-    // 3. Update UI Bar
     const bar = document.getElementById('multiBillBar');
     if (!bar) return;
-    
+
     let total = 0;
-    selectedBills.forEach(b => { total += b.outstanding; });
-    
+    selectedBills.forEach(b => { total += Number(b.outstanding || 0); });
+
     document.getElementById('selectedBillCount').textContent = selectedBills.length;
     document.getElementById('selectedTotalOutstanding').textContent = total.toFixed(2);
     bar.style.display = selectedBills.length > 0 ? 'flex' : 'none';
@@ -496,11 +551,9 @@ function updateMultiTotals() {
 function clearBillSelection() {
     selectedBills = [];
     sessionStorage.removeItem('selectedCreditBills');
-    
     document.querySelectorAll('.bill-checkbox').forEach(cb => cb.checked = false);
     const sel = document.getElementById('selectAllBills');
     if (sel) sel.checked = false;
-    
     updateMultiTotals();
 }
 
@@ -508,17 +561,13 @@ function clearBillSelection() {
 // TAKE FOR COLLECTION FORM SUBMISSION
 // ============================================================
 document.getElementById('takeForm').addEventListener('submit', function(e) {
-    // ✅ Re-sync from DOM checkboxes to ensure ALL checked bills are included
     updateMultiTotals();
-
     this.querySelectorAll('.dynamic-bill-input').forEach(el => el.remove());
-
     if (selectedBills.length === 0) {
         e.preventDefault();
         alert('Please select at least one bill to take for collection.');
         return;
     }
-
     selectedBills.forEach(b => {
         const input = document.createElement('input');
         input.type = 'hidden';
@@ -564,14 +613,30 @@ function selectCollectionAction(action) {
 }
 
 // ============================================================
-// PAY NOW MODAL (single bill)
+// PAY NOW MODAL (single bill + Multi inside)
 // ============================================================
-function togglePayChequeFields() {
+function togglePayMethodFields() {
     const method = document.getElementById('payPaymentMethod').value;
-    const cf = document.getElementById('payChequeFields');
-    cf.style.display = method === 'Cheque' ? 'block' : 'none';
+    document.getElementById('payChequeFields').style.display = (method === 'Cheque') ? 'block' : 'none';
+    document.getElementById('payMultiFields').style.display = (method === 'Multi') ? 'block' : 'none';
+
     if (method === 'Cheque' && !document.getElementById('payChequeDate').value) {
         document.getElementById('payChequeDate').value = new Date().toISOString().split('T')[0];
+    }
+    if (method === 'Multi') {
+        togglePayMultiCheque(1);
+        togglePayMultiCheque(2);
+    }
+}
+
+function togglePayMultiCheque(row) {
+    const sel = document.getElementById(`payMultiType${row}`);
+    const box = document.getElementById(`payMultiCheque${row}`);
+    if (!sel || !box) return;
+    box.style.display = sel.value === 'Cheque' ? 'block' : 'none';
+    if (sel.value === 'Cheque') {
+        const d = box.querySelector('input[type="date"]');
+        if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
     }
 }
 
@@ -582,11 +647,11 @@ function openPayNowModal(billId, invoiceNo, outstanding, originalVehicleId) {
     document.getElementById('payAmount').value = outstanding.toFixed(2);
     document.getElementById('payPaymentMethod').value = 'Cash';
     document.getElementById('payChequeFields').style.display = 'none';
+    document.getElementById('payMultiFields').style.display = 'none';
     document.getElementById('payChequeNo').value = '';
     document.getElementById('payChequeDate').value = '';
     document.getElementById('payChequeBank').value = '';
-    document.getElementById('payMultiFields').style.display = 'none';
-    
+
     const vSelect = document.getElementById('payVehicle');
     if (vSelect && originalVehicleId) vSelect.value = originalVehicleId;
     document.getElementById('payNowModal').classList.add('show');
@@ -597,39 +662,48 @@ function closePayNowModal() {
 }
 
 // ============================================================
-// MULTI-PAY MODAL (Kept exactly as it was)
+// MULTI-BILL PAY MODAL (bulk)
 // ============================================================
 function openMultiPayModal() {
-    if (selectedBills.length === 0) { 
-        alert('Please select at least one bill.'); 
-        return; 
+    updateMultiTotals();
+
+    if (selectedBills.length === 0) {
+        alert('Please select at least one bill.');
+        return;
     }
-    
-    let total = 0;
+
     const container = document.getElementById('mpBillIdsContainer');
+    const modal = document.getElementById('multiPayBillModal');
+    if (!modal || !container) {
+        alert('Multi-pay modal is missing. Please refresh.');
+        return;
+    }
+
+    let total = 0;
     container.innerHTML = '';
-    
-    // Use memory array instead of DOM
+
     selectedBills.forEach(b => {
-        total += b.outstanding;
+        total += Number(b.outstanding || 0);
         const input = document.createElement('input');
         input.type = 'hidden';
         input.name = 'bill_ids';
         input.value = b.id;
         container.appendChild(input);
     });
-    
+
     document.getElementById('mpBillCount').textContent = selectedBills.length;
     document.getElementById('mpTotalOutstanding').textContent = total.toFixed(2);
     document.getElementById('mpAmount').value = total.toFixed(2);
     document.getElementById('mpMethod').value = 'Cash';
     document.getElementById('mpChequeFields').style.display = 'none';
-    
+
     const today = new Date().toISOString().split('T')[0];
-    document.getElementById('mpDate').value = today;
-    document.getElementById('mpChequeDate').value = today;
-    
-    document.getElementById('multiPayBillModal').classList.add('show');
+    const dateEl = document.getElementById('mpDate');
+    const chequeDateEl = document.getElementById('mpChequeDate');
+    if (dateEl && !dateEl.value) dateEl.value = today;
+    if (chequeDateEl && !chequeDateEl.value) chequeDateEl.value = today;
+
+    modal.classList.add('show');
 }
 
 function closeMultiPayModal() {
@@ -658,16 +732,16 @@ document.addEventListener('click', function(e) {
     const input = document.getElementById('creditSearchInput');
     const resultsBox = document.getElementById('creditSearchResults');
     if (!input || !resultsBox) return;
-    
+
     let timer = null;
     input.addEventListener('input', function() {
         clearTimeout(timer);
         const q = this.value.trim();
         if (q.length < 2) { resultsBox.style.display = 'none'; return; }
-        
+
         resultsBox.innerHTML = '<div style="padding:14px;text-align:center;color:#007bff;font-size:13px;">Searching credit billers...</div>';
         resultsBox.style.display = 'block';
-        
+
         timer = setTimeout(() => {
             fetch(`/api/credit-bills/search/?q=${encodeURIComponent(q)}`)
                 .then(r => r.json())
@@ -694,7 +768,7 @@ document.addEventListener('click', function(e) {
                         `;
                     });
                     resultsBox.innerHTML = html;
-                    
+
                     resultsBox.querySelectorAll('.credit-search-item').forEach(item => {
                         item.addEventListener('click', function() {
                             const shop = this.dataset.shop || '';
@@ -713,7 +787,7 @@ document.addEventListener('click', function(e) {
                 });
         }, 250);
     });
-    
+
     document.addEventListener('click', function(e) {
         if (!resultsBox.contains(e.target) && e.target !== input) resultsBox.style.display = 'none';
     });
@@ -726,15 +800,11 @@ document.addEventListener('click', function(e) {
 // AUTO-RESTORE CHECKBOXES ON PAGE LOAD
 // ============================================================
 document.addEventListener('DOMContentLoaded', function() {
-    // Restore checkboxes based on memory
     document.querySelectorAll('.bill-checkbox').forEach(cb => {
-        if (selectedBills.some(b => b.id === cb.value)) {
-            cb.checked = true;
-        }
+        if (selectedBills.some(b => b.id === cb.value)) cb.checked = true;
     });
-    updateMultiTotals(); // Update the UI Bar
-    
-    // Auto-open Pay Now modal if in URL
+    updateMultiTotals();
+
     const urlParams = new URLSearchParams(window.location.search);
     const billId = urlParams.get('bill_id');
     if (billId) {
@@ -744,38 +814,14 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ============================================================
-// ✅ FIX: CLEAR SELECTED BILLS AFTER MULTI-PAY SUBMIT
+// CLEAR SELECTED BILLS AFTER MULTI-PAY SUBMIT (SAFE)
 // ============================================================
-document.getElementById('multiPayForm').addEventListener('submit', function(e) {
-    // Clear the session storage so the bottom bar disappears on page reload
-    sessionStorage.removeItem('selectedCreditBills');
-});
-
-function togglePayMethodFields() {
-    const method = document.getElementById('payPaymentMethod').value;
-    document.getElementById('payChequeFields').style.display = (method === 'Cheque') ? 'block' : 'none';
-    document.getElementById('payMultiFields').style.display = (method === 'Multi') ? 'block' : 'none';
-
-    if (method === 'Cheque' && !document.getElementById('payChequeDate').value) {
-        document.getElementById('payChequeDate').value = new Date().toISOString().split('T')[0];
-    }
-    if (method === 'Multi') {
-        togglePayMultiCheque(1);
-        togglePayMultiCheque(2);
-    }
+const multiPayFormEl = document.getElementById('multiPayForm');
+if (multiPayFormEl) {
+    multiPayFormEl.addEventListener('submit', function() {
+        sessionStorage.removeItem('selectedCreditBills');
+    });
 }
-
-function togglePayMultiCheque(row) {
-    const sel = document.getElementById(`payMultiType${row}`);
-    const box = document.getElementById(`payMultiCheque${row}`);
-    if (!sel || !box) return;
-    box.style.display = sel.value === 'Cheque' ? 'block' : 'none';
-    if (sel.value === 'Cheque') {
-        const d = box.querySelector('input[type="date"]');
-        if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
-    }
-}
-
 </script>
 
 {% endblock %}
